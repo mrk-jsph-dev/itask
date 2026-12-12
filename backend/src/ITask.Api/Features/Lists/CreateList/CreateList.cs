@@ -14,9 +14,9 @@ namespace ITask.Api.Features.Lists.CreateList;
 /// <summary>Adds a list at the end of the board. Editor or above.</summary>
 public static class CreateList
 {
-    public sealed record Request(string Name, string? Emoji = null, int? WipLimit = null);
+    public sealed record Request(string Name, string? Emoji = null);
 
-    public sealed record Response(Guid Id, string Name, string? Emoji, double Position, int? WipLimit);
+    public sealed record Response(Guid Id, string Name, string? Emoji, double Position);
 
     public sealed class Validator : AbstractValidator<Request>
     {
@@ -24,7 +24,6 @@ public static class CreateList
         {
             RuleFor(r => r.Name).NotEmpty().MaximumLength(BoardList.NameMaxLength);
             RuleFor(r => r.Emoji).MaximumLength(16);
-            RuleFor(r => r.WipLimit).InclusiveBetween(1, 999);
         }
     }
 
@@ -76,7 +75,6 @@ public static class CreateList
                 BoardId = boardId,
                 Name = name,
                 Emoji = string.IsNullOrWhiteSpace(request.Emoji) ? null : request.Emoji,
-                WipLimit = request.WipLimit,
                 Position = PositionCalculator.Append(active.Count == 0 ? null : active.Max(l => l.Position)),
             };
             db.Lists.Add(list);
@@ -85,7 +83,7 @@ public static class CreateList
 
             return TypedResults.Created(
                 $"/api/boards/{boardId}/lists/{list.Id}",
-                new Response(list.Id, list.Name, list.Emoji, list.Position, list.WipLimit));
+                new Response(list.Id, list.Name, list.Emoji, list.Position));
         }
     }
 }

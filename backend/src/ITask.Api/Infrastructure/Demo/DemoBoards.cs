@@ -88,14 +88,20 @@ public static class DemoBoards
             foreach (var list in spec.Lists)
             {
                 position += PositionCalculator.Step;
-                _board.Lists.Add(new BoardList
+                var boardList = new BoardList
                 {
                     Name = list.Name,
                     Emoji = list.Emoji,
-                    WipLimit = list.WipLimit,
                     Position = position,
                     CreatedAt = created,
-                });
+                };
+                _board.Lists.Add(boardList);
+                if (list.WipLimit is { } max)
+                {
+                    var wip = WipLimits.Create(_board.Id, boardList.Id, list.Name, max, DoorwayMode.Warn, people[owner].Id, created);
+                    wip.Board = _board;
+                    db.AutomationRules.Add(wip);
+                }
             }
 
             var labels = spec.Labels.ToDictionary(

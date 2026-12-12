@@ -59,6 +59,14 @@ describe('planFor', () => {
     expect(removed.board && removed.lists).toBe(true)
   })
 
+  it('reloads the board and its lists for automation events (WIP limits live on lists)', () => {
+    const plan = emptyPlan()
+    planFor(event('automation.updated'), plan)
+
+    expect(plan.board).toBe(true)
+    expect(plan.lists).toBe(true)
+  })
+
   it('marks a deleted board as gone', () => {
     const plan = emptyPlan()
     planFor(event('board.deleted'), plan)

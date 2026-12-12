@@ -39,7 +39,7 @@ const lists = ['To do', 'In progress', 'Done'].map((name, i) => ({
   name,
   emoji: ['📝', '🚧', '✅'][i],
   position: (i + 1) * 1024,
-  wipLimit: null,
+  wip: null,
   archivedAt: null,
 }))
 

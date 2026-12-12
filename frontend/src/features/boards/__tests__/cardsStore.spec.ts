@@ -40,7 +40,7 @@ const list = (id: string, titles: string[]): BoardList => ({
   name: id,
   emoji: null,
   position: 1,
-  wipLimit: null,
+  wip: null,
   archivedAt: null,
   cards: titles.map((t) => card(t, id)),
 })

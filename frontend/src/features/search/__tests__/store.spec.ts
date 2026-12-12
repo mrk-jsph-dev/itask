@@ -164,7 +164,11 @@ describe('search store', () => {
     expect(store.recent).toHaveLength(maxRecent)
     expect(store.recent[0]!.id).toBe('b5')
     expect(store.recent.filter((r) => r.id === 'b5')).toHaveLength(1)
-    expect(store.sections).toEqual([{ title: 'Recent', items: store.recent }])
+    expect(store.sections.map((sec) => sec.title)).toEqual(['Go to', 'Recent'])
+    expect(store.sections[store.sections.length - 1]).toEqual({
+      title: 'Recent',
+      items: store.recent,
+    })
 
     setActivePinia(createPinia())
     const other = useSearchStore()

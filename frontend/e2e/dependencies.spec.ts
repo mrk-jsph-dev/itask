@@ -81,7 +81,8 @@ async function mockApi(page: Page) {
       const method = request.method()
 
       if (pathname === '/api/me') return route.fulfill({ json: me })
-      if (pathname === '/api/boards/b1') return route.fulfill({ json: { ...board, role: 'Editor' } })
+      if (pathname === '/api/boards/b1')
+        return route.fulfill({ json: { ...board, role: 'Editor' } })
       if (pathname === '/api/boards/b1/labels') return route.fulfill({ json: [] })
       if (pathname === '/api/boards/b1/members') {
         return route.fulfill({
@@ -96,7 +97,7 @@ async function mockApi(page: Page) {
               name: 'To do',
               emoji: '📝',
               position: 1024,
-              wipLimit: null,
+              wip: null,
               archivedAt: null,
               cards: cards.map(summary),
             },
@@ -108,7 +109,11 @@ async function mockApi(page: Page) {
       if (blockedBy) {
         const [, cardId, blockerId] = blockedBy
         if (method === 'PUT') links.push({ cardId: cardId!, blockerId: blockerId! })
-        else links.splice(links.findIndex((l) => l.cardId === cardId && l.blockerId === blockerId), 1)
+        else
+          links.splice(
+            links.findIndex((l) => l.cardId === cardId && l.blockerId === blockerId),
+            1,
+          )
         return route.fulfill({ json: summary(byId(cardId!)) })
       }
 
@@ -141,8 +146,10 @@ async function mockApi(page: Page) {
           },
         })
       }
-      if (pathname.endsWith('/comments')) return route.fulfill({ json: { items: [], nextCursor: null } })
-      if (pathname === '/api/notifications/unread-count') return route.fulfill({ json: { count: 0 } })
+      if (pathname.endsWith('/comments'))
+        return route.fulfill({ json: { items: [], nextCursor: null } })
+      if (pathname === '/api/notifications/unread-count')
+        return route.fulfill({ json: { count: 0 } })
       if (pathname === '/api/ai/status') return route.fulfill({ json: { enabled: false } })
       if (pathname === '/api/boards/b1/automations') return route.fulfill({ json: [] })
       if (pathname === '/api/boards') return route.fulfill({ json: [{ ...board, role: 'Editor' }] })

@@ -2,7 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
 import { ApiError } from '@/shared/api/http'
-import { automationsApi, type Automation, type AutomationInput } from './api'
+import { automationsApi, type Automation, type AutomationInput, type WipInput } from './api'
+import { isWip } from './catalog'
 
 /** A move a block-mode doorway refused, shown until the user dismisses it. */
 export interface DoorwayRefusal {
@@ -12,6 +13,8 @@ export interface DoorwayRefusal {
   message: string
   rule: string
   unmet: string[]
+  /** Set when a full WIP limit refused the card. */
+  wip?: { open: number; max: number } | null
 }
 
 /** The doorway refusal inside an API error, or null for any other error. */
@@ -22,7 +25,12 @@ export function doorwayRefusal(
   const unmet = Array.isArray(e.extensions.unmet)
     ? e.extensions.unmet.filter((u): u is string => typeof u === 'string')
     : []
-  return { message: e.message, rule: String(e.extensions.rule ?? ''), unmet }
+  const raw = e.extensions.wip as { open?: unknown; max?: unknown } | undefined
+  const wip =
+    raw && typeof raw.open === 'number' && typeof raw.max === 'number'
+      ? { open: raw.open, max: raw.max }
+      : null
+  return { message: e.message, rule: String(e.extensions.rule ?? ''), unmet, wip }
 }
 
 /** Automations of the open board. Viewers only get its doorways. */
@@ -37,8 +45,14 @@ export const useAutomationsStore = defineStore('automations', () => {
     (items.value ?? []).filter((a) => a.kind === 'Doorway' && a.enabled && !a.problem),
   )
 
+  /** Doorways shown by the list's 🚪 marker; WIP limits show as the column count instead. */
   function doorwaysFor(listId: string) {
-    return doorways.value.filter((a) => a.listId === listId)
+    return doorways.value.filter((a) => a.listId === listId && !isWip(a))
+  }
+
+  /** The list's WIP-limit doorway (on or off), or undefined. */
+  function wipFor(listId: string) {
+    return (items.value ?? []).find((a) => a.listId === listId && isWip(a))
   }
 
   async function load(id: string) {
@@ -79,6 +93,18 @@ export const useAutomationsStore = defineStore('automations', () => {
   async function remove(id: string) {
     await automationsApi.remove(boardId.value!, id)
     items.value = (items.value ?? []).filter((a) => a.id !== id)
+  }
+
+  /** Sets (creates or updates) a list's WIP limit; Editors and Owners. */
+  async function setWipLimit(listId: string, input: WipInput) {
+    const saved = await automationsApi.setWipLimit(boardId.value!, listId, input)
+    replace(saved)
+    return saved
+  }
+
+  async function removeWipLimit(listId: string) {
+    await automationsApi.removeWipLimit(boardId.value!, listId)
+    items.value = (items.value ?? []).filter((a) => !(a.listId === listId && isWip(a)))
   }
 
   function startRecording() {
@@ -122,6 +148,9 @@ export const useAutomationsStore = defineStore('automations', () => {
     refused,
     recording,
     doorwaysFor,
+    wipFor,
+    setWipLimit,
+    removeWipLimit,
     startRecording,
     noteCard,
     stopRecording,

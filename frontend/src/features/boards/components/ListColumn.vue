@@ -3,11 +3,14 @@ import { computed, ref, useId, useTemplateRef } from 'vue'
 import { VueDraggable, type SortableEvent } from 'vue-draggable-plus'
 
 import { useMenu } from '@/shared/ui/menu'
+import type { WipInput } from '@/features/automations/api'
+import WipLimitForm from '@/features/automations/components/WipLimitForm.vue'
 
 import type { BoardList, Card, ListInput } from '../api'
 import CardTile from './CardTile.vue'
 import ListForm from './ListForm.vue'
 import NewCardForm from './NewCardForm.vue'
+import WipBadge from './WipBadge.vue'
 
 const props = defineProps<{
   list: BoardList
@@ -32,13 +35,14 @@ const emit = defineEmits<{
   archiveCard: [cardId: string]
   dragStart: []
   dropCard: [cardId: string]
+  /** Sets the list's WIP limit, or removes it when `input` is null. */
+  setWip: [input: WipInput | null, done: (ok: boolean) => void]
 }>()
 
 /** The list's cards; drag and drop writes the new order back through v-model. */
 const cards = defineModel<Card[]>('cards', { required: true })
 
 const targets = computed(() => props.allLists.filter((l) => l.id !== props.list.id))
-const overLimit = computed(() => !!props.list.wipLimit && cards.value.length > props.list.wipLimit)
 
 function onCardDrop(event: SortableEvent) {
   const cardId = (event.item as HTMLElement).dataset.cardId
@@ -65,9 +69,12 @@ const {
   onKeydown: onMenuKey,
 } = useMenu(menu, trigger)
 
-function pick(action: 'rename' | 'left' | 'right' | 'archive') {
+const editingWip = ref(false)
+
+function pick(action: 'rename' | 'wip' | 'left' | 'right' | 'archive') {
   closeMenu(action === 'left' || action === 'right')
   if (action === 'rename') editing.value = true
+  else if (action === 'wip') editingWip.value = true
   else if (action === 'left') emit('move', -1)
   else if (action === 'right') emit('move', 1)
   else emit('archive')
@@ -80,6 +87,14 @@ function save(input: ListInput) {
     if (ok) editing.value = false
   })
 }
+
+function saveWip(input: WipInput | null) {
+  saving.value = true
+  emit('setWip', input, (ok) => {
+    saving.value = false
+    if (ok) editingWip.value = false
+  })
+}
 </script>
 
 <template>
@@ -88,9 +103,18 @@ function save(input: ListInput) {
       v-if="editing"
       submit-label="Save"
       :busy="saving"
-      :initial="{ name: list.name, emoji: list.emoji, wipLimit: list.wipLimit }"
+      :initial="{ name: list.name, emoji: list.emoji }"
       @submit="save"
       @cancel="editing = false"
+    />
+    <WipLimitForm
+      v-else-if="editingWip"
+      :list-id="list.id"
+      :initial="list.wip"
+      :busy="saving"
+      @save="(_, input) => saveWip(input)"
+      @remove="saveWip(null)"
+      @cancel="editingWip = false"
     />
     <header
       v-else
@@ -99,13 +123,7 @@ function save(input: ListInput) {
     >
       <span v-if="list.emoji" class="text-xl" aria-hidden="true">{{ list.emoji }}</span>
       <h2 class="min-w-0 truncate text-base font-semibold">{{ list.name }}</h2>
-      <span
-        class="text-[13px]"
-        :class="overLimit ? 'font-semibold text-danger' : 'text-muted'"
-        :title="list.wipLimit ? `WIP limit ${list.wipLimit}` : undefined"
-        :aria-label="`${cards.length} cards${list.wipLimit ? `, limit ${list.wipLimit}` : ''}`"
-        >{{ cards.length }}<template v-if="list.wipLimit">/{{ list.wipLimit }}</template></span
-      >
+      <WipBadge :cards="list.cards" :wip="list.wip" />
       <slot name="marker" />
       <template v-if="editable">
         <button
@@ -144,6 +162,14 @@ function save(input: ListInput) {
             @click="pick('rename')"
           >
             ✏️ Rename
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            class="ghost rounded-lg px-3 py-2 text-left"
+            @click="pick('wip')"
+          >
+            🚦 WIP limit…
           </button>
           <button
             type="button"

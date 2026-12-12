@@ -2,6 +2,33 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org). Tags are `vX.Y.Z`.
 
+## 1.6.0
+
+Everything on your plate, in one place.
+
+- **My work:** a new page (sidebar and Ctrl/Cmd+K) with every card assigned to you on every board
+  you're a member of, in five sections: Overdue, Due this week, Blocked, Assigned to me and Recently
+  completed (last 14 days). Each card shows its board and list, and sections page with "Show more".
+  Filter by due date, priority, labels (by name, across boards), text, blocked and hide completed.
+- **Saved filters:** save the current filter of any board view or of My work with a name (up to 20),
+  pin up to 5 to the sidebar, and rename or delete them. Saved filters also show in the command palette.
+- **API:** `GET /api/me/work` (sections, counts and keyset-paged sections) and
+  `GET/POST/PATCH/DELETE /api/me/filters`.
+
+## 1.5.0
+
+WIP limits that can say no.
+
+- **WIP limits as a list doorway:** Editors and Owners cap a list at N open cards from the list menu
+  (🚦 WIP limit…) or the Automations sheet. Warn lets cards in and turns the column count orange
+  when the list is over; Block refuses moves and new cards into a full list. Owners can still move a
+  card in anyway, which is recorded in activity. Completed and archived cards don't count.
+- **Column count:** a list with a limit shows open cards against it (`4/3`); other tabs see a new or
+  changed limit live.
+- **Existing limits:** WIP limits set before 1.5.0 (and those in templates and the demo boards)
+  become warn-mode limits. `wipLimit` is gone from the list endpoints; use
+  `PUT`/`DELETE /api/boards/{b}/lists/{l}/wip-limit`, and read `wip: { max, mode }` on each list.
+
 ## 1.4.0
 
 Seeing the work: board insights, "blocked by" links, dark mode and a timeline.

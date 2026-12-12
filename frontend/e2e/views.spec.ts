@@ -36,7 +36,7 @@ const lists = [
   name: name!,
   emoji: null,
   position: (i + 1) * 1024,
-  wipLimit: null,
+  wip: null,
   archivedAt: null,
 }))
 
@@ -169,7 +169,7 @@ test('filters carry across Board, List and Calendar and survive reload', async (
   await page.goto('/boards/b1')
 
   await expect(page.getByText('Pick fonts')).toBeVisible()
-  await page.getByRole('button', { name: 'Filter' }).click()
+  await page.getByRole('button', { name: 'Filter', exact: true }).click()
   await page
     .getByRole('dialog', { name: 'Filter tasks' })
     .getByRole('button', { name: 'Bug' })

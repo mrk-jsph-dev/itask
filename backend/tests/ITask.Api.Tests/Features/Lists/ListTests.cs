@@ -69,17 +69,16 @@ public sealed class ListTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Create_validates_length_and_wip_limit()
+    public async Task Create_validates_length()
     {
         var client = await factory.CreateSignedInClientAsync();
         var boardId = await client.CreateBoardAsync();
 
-        var response = await client.PostAsJsonAsync(Lists(boardId), new CreateList.Request(new string('x', 61), null, 0));
+        var response = await client.PostAsJsonAsync(Lists(boardId), new CreateList.Request(new string('x', 61)));
         var problem = await response.Content.ReadFromJsonAsync<Microsoft.AspNetCore.Mvc.ValidationProblemDetails>();
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("Name", problem!.Errors.Keys);
-        Assert.Contains("WipLimit", problem.Errors.Keys);
     }
 
     [Fact]
@@ -99,18 +98,18 @@ public sealed class ListTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task Rename_changes_name_emoji_and_wip_limit()
+    public async Task Rename_changes_name_and_emoji()
     {
         var client = await factory.CreateSignedInClientAsync();
         var boardId = await client.CreateBoardAsync();
         var todo = (await GetListsAsync(client, boardId))[0];
 
         var response = await client.PutAsJsonAsync(
-            $"{Lists(boardId)}/{todo.Id}", new RenameList.Request("Backlog", "📦", 5));
+            $"{Lists(boardId)}/{todo.Id}", new RenameList.Request("Backlog", "📦"));
         response.EnsureSuccessStatusCode();
 
         var renamed = (await GetListsAsync(client, boardId))[0];
-        Assert.Equal(("Backlog", "📦", 5), (renamed.Name, renamed.Emoji, renamed.WipLimit));
+        Assert.Equal(("Backlog", "📦"), (renamed.Name, renamed.Emoji));
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using ITask.Api.Domain;
 using ITask.Api.Infrastructure.Demo;
 using ITask.Api.Tests.Infrastructure;
@@ -42,7 +43,8 @@ public sealed class DemoResetJobTests(DemoApiFactory factory) : IClassFixture<De
             Assert.True(await db.Comments.AnyAsync(c => c.Mentions.Any(m => m.UserId == owner.Id)));
             Assert.True(await db.Activity.CountAsync() > 100);
             Assert.Equal(4, await db.CardRecurrences.CountAsync());
-            Assert.Equal(3, await db.AutomationRules.CountAsync());
+            Assert.Equal(3, await db.AutomationRules.CountAsync(r => !r.Conditions.Contains("wip.room")));
+            Assert.Equal(4, await db.AutomationRules.CountAsync(r => r.Conditions.Contains("wip.room") && r.Mode == DoorwayMode.Warn));
             Assert.Equal(0, await db.AutomationRuns.CountAsync());
             Assert.Equal(DemoBoards.People.Count, await db.Users.CountAsync(u => u.IsDemo && u.PasswordHash == null));
         });
@@ -54,6 +56,7 @@ public sealed class DemoResetJobTests(DemoApiFactory factory) : IClassFixture<De
         var demo = factory.CreateHttpsClient();
         (await demo.PostAsync(new Uri("/api/auth/demo/owner", UriKind.Relative), null)).EnsureSuccessStatusCode();
         var scratch = await demo.CreateBoardAsync("Scratch");
+        (await demo.PostAsJsonAsync("/api/me/filters", new { name = "Mine", query = "due=overdue" })).EnsureSuccessStatusCode();
 
         var real = await factory.CreateSignedInClientAsync();
         var realBoard = await real.CreateBoardAsync("Real board");
@@ -73,6 +76,7 @@ public sealed class DemoResetJobTests(DemoApiFactory factory) : IClassFixture<De
         await factory.WithDbAsync(async db =>
         {
             Assert.False(await db.Boards.AnyAsync(b => b.Id == scratch));
+            Assert.False(await db.SavedFilters.AnyAsync(f => db.Users.Any(u => u.Id == f.UserId && u.IsDemo)));
             Assert.True(await db.Boards.AnyAsync(b => b.Id == realBoard));
             Assert.Equal(1, await db.BoardMembers.CountAsync(m => m.BoardId == realBoard));
 

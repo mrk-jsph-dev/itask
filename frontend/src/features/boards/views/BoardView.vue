@@ -12,10 +12,11 @@ import AutomationsSheet from '@/features/automations/components/AutomationsSheet
 import DoorwayMarker from '@/features/automations/components/DoorwayMarker.vue'
 import DoorwayRefusal from '@/features/automations/components/DoorwayRefusal.vue'
 import RecordingBar from '@/features/automations/components/RecordingBar.vue'
-import type { AutomationInput } from '@/features/automations/api'
+import type { AutomationInput, WipInput } from '@/features/automations/api'
 import { unmetRequirements, warnOnlyInFix, type BoardRefs } from '@/features/automations/catalog'
 import { useAutomationNotices } from '@/features/automations/notices'
 import { useAutomationsStore } from '@/features/automations/store'
+import SaveFilterButton from '@/features/filters/components/SaveFilterButton.vue'
 import { useMenu } from '@/shared/ui/menu'
 import { OFFLINE_HINT, online } from '@/shared/pwa/network'
 import PanelHeader from '@/shared/ui/PanelHeader.vue'
@@ -42,6 +43,7 @@ import {
   compareBy,
   emptyFilter,
   matches,
+  toQuery,
   type BoardState,
   type CardRange,
 } from '../filters'
@@ -61,6 +63,11 @@ const detail = useCardDetailStore()
 const auth = useAuthStore()
 const automations = useAutomationsStore()
 const { state, view, set: setState } = useBoardState(toRef(props, 'boardId'))
+/** The view's query as a saved filter stores it, always naming the view; dates (month, timeline start) are left out. */
+const savedQuery = computed(() => ({
+  ...toQuery({ ...state.value, month: null, from: null }),
+  view: view.value,
+}))
 
 /** Column components by list id, so "+ New task" can open the first list's form. */
 const columns = new Map<string, InstanceType<typeof ListColumn>>()
@@ -429,6 +436,18 @@ async function rename(listId: string, input: ListInput, done: (ok: boolean) => v
   }
 }
 
+async function setWip(listId: string, input: WipInput | null, done: (ok: boolean) => void) {
+  try {
+    if (input) await automations.setWipLimit(listId, input)
+    else await automations.removeWipLimit(listId)
+    await lists.refresh()
+    done(true)
+  } catch (e) {
+    toast(errorText(e, "Couldn't save the WIP limit."), 'error')
+    done(false)
+  }
+}
+
 function onArchivedToggle(event: Event) {
   if ((event.target as HTMLDetailsElement).open && !lists.archived) {
     lists
@@ -636,7 +655,9 @@ function onArchivedToggle(event: Event) {
       :labels="cards.labels ?? []"
       :members="store.members"
       @change="changeState"
-    />
+    >
+      <SaveFilterButton :board-id="boardId" :query="savedQuery" />
+    </BoardToolbar>
 
     <div class="flex flex-col gap-5 px-5 pt-5 pb-7 md:px-7">
       <div
@@ -759,6 +780,7 @@ function onArchivedToggle(event: Event) {
               :all-lists="listTargets"
               :settled-card-id="settledCardId"
               @rename="(input, done) => rename(list.id, input, done)"
+              @set-wip="(input, done) => setWip(list.id, input, done)"
               @move="(delta) => moveBy(i, delta)"
               @archive="lists.archive(list.id)"
               @create-card="(title, done) => createCard(list.id, title, done)"
@@ -818,10 +840,12 @@ function onArchivedToggle(event: Event) {
       :board-id="boardId"
       :refs="automationRefs"
       :can-manage="store.isOwner && !store.current.archivedAt && online"
+      :can-edit-wip="editable"
       :ai-enabled="aiEnabledHere"
       :draft="automationsDraft"
       @close="closeAutomations"
       @record="startRecording"
+      @wip-changed="lists.refresh()"
     />
     <RecordingBar
       v-if="automations.recording"

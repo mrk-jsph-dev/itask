@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace ITask.Api.Common.Persistence;
 
@@ -59,6 +60,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<AutomationRule> AutomationRules => Set<AutomationRule>();
 
     public DbSet<AutomationRun> AutomationRuns => Set<AutomationRun>();
+
+    public DbSet<SavedFilter> SavedFilters => Set<SavedFilter>();
 
     /// <summary>Set by bulk writers (demo seeding) whose saves must not trigger board automations.</summary>
     public bool SuppressAutomations { get; set; }
@@ -162,6 +165,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
                 // The automation timers compare it in the database; SQLite only can as UTC ticks.
                 card.Property(c => c.ListEnteredAt).HasConversion(v => v.UtcTicks, v => new DateTimeOffset(v, TimeSpan.Zero));
+
+                // My work filters and pages by these in the database.
+                var ticks = new ValueConverter<DateTimeOffset, long>(v => v.UtcTicks, v => new DateTimeOffset(v, TimeSpan.Zero));
+                card.Property(c => c.DueAt).HasConversion(ticks);
+                card.Property(c => c.CompletedAt).HasConversion(ticks);
             }
         });
 
@@ -199,7 +207,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             assignee.HasKey(a => new { a.CardId, a.UserId });
             assignee.HasOne(a => a.Card).WithMany(c => c.Assignees).HasForeignKey(a => a.CardId);
             assignee.HasOne(a => a.User).WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.NoAction);
-            assignee.HasIndex(a => a.UserId);
+            // My work starts from the caller's assignments; the card id is in the key, so no lookups back.
+            assignee.HasIndex(a => new { a.UserId, a.CardId });
         });
 
         builder.Entity<ChecklistItem>(item =>
@@ -317,6 +326,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             template.Property(t => t.Color).HasMaxLength(7);
             template.HasOne<AppUser>().WithMany().HasForeignKey(t => t.OwnerId).OnDelete(DeleteBehavior.Cascade);
             template.HasIndex(t => t.OwnerId);
+        });
+
+        builder.Entity<SavedFilter>(filter =>
+        {
+            filter.Property(f => f.Name).HasMaxLength(SavedFilter.NameMaxLength);
+            filter.Property(f => f.Query).HasMaxLength(SavedFilter.QueryMaxLength);
+            filter.HasOne<AppUser>().WithMany().HasForeignKey(f => f.UserId).OnDelete(DeleteBehavior.Cascade);
+            filter.HasOne(f => f.Board).WithMany().HasForeignKey(f => f.BoardId).OnDelete(DeleteBehavior.Cascade);
+            filter.HasIndex(f => new { f.UserId, f.Name }).IsUnique();
+            filter.HasIndex(f => f.BoardId);
+
+            if (Database.IsSqlite())
+            {
+                filter.Property(f => f.Name).UseCollation("NOCASE");
+            }
         });
 
         builder.Entity<JobRun>(run =>

@@ -131,7 +131,7 @@ async function mockApi(page: Page) {
               name: 'To do',
               emoji: '📝',
               position: 1024,
-              wipLimit: null,
+              wip: null,
               archivedAt: null,
               cards: [card],
             },

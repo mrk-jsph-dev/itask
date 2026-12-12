@@ -82,13 +82,14 @@ public static class CreateBoardFromTemplate
                 Color = (request.Color ?? source.Color).ToUpperInvariant(),
             };
             board.Members.Add(new BoardMember { UserId = user.Id, Role = BoardRole.Owner });
-            source.Content.ApplyTo(board, user.Id);
+            var wipLimits = source.Content.ApplyTo(board, user.Id);
             if (board.Lists.Count == 0)
             {
                 board.Lists.AddRange(BoardList.CreateDefaults());
             }
 
             db.Boards.Add(board);
+            db.AutomationRules.AddRange(wipLimits);
             activity.Record(ActivityTypes.BoardCreated, board.Id, null, new { name = board.Name, template = source.Name });
             await db.SaveChangesAsync(ct);
 

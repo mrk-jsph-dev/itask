@@ -55,7 +55,9 @@ function onKeydown(event: KeyboardEvent) {
 const chip =
   'press flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium'
 const chipState = (active: boolean) =>
-  active ? 'border-accent bg-accent-soft text-accent-strong' : 'border-line text-ink-soft hover:bg-hover'
+  active
+    ? 'border-accent bg-accent-soft text-accent-strong'
+    : 'border-line text-ink-soft hover:bg-hover'
 const priorityChoices = priorities as readonly CardPriority[]
 const blockedChoices = [
   { value: 'yes', label: '🔒 Blocked' },
@@ -124,9 +126,7 @@ const blockedChoices = [
           type="button"
           :class="[chip, chipState(filter.blocked === b.value)]"
           :aria-pressed="filter.blocked === b.value"
-          @click="
-            emit('change', { ...filter, blocked: filter.blocked === b.value ? '' : b.value })
-          "
+          @click="emit('change', { ...filter, blocked: filter.blocked === b.value ? '' : b.value })"
         >
           {{ b.label }}
         </button>
@@ -155,7 +155,7 @@ const blockedChoices = [
       </div>
     </fieldset>
 
-    <fieldset class="flex flex-col gap-2">
+    <fieldset v-if="members.length" class="flex flex-col gap-2">
       <legend class="mb-2 text-xs font-semibold text-muted">Assignees</legend>
       <div class="flex flex-wrap gap-1.5">
         <button

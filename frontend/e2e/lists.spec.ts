@@ -31,7 +31,7 @@ interface MockList {
   name: string
   emoji: string | null
   position: number
-  wipLimit: number | null
+  wip: { max: number; mode: 'Warn' | 'Block' } | null
   archivedAt: string | null
   cards: unknown[]
 }
@@ -48,7 +48,7 @@ async function mockApi(page: Page, role = 'Editor') {
     name: name!,
     emoji: emoji!,
     position: (i + 1) * 1024,
-    wipLimit: null,
+    wip: null,
     archivedAt: null,
     cards: [],
   }))
@@ -83,10 +83,11 @@ async function mockApi(page: Page, role = 'Editor') {
         return route.fulfill({ json: archived ? lists.filter((l) => l.archivedAt) : active() })
       }
       if (pathname === '/api/boards/b1/lists' && method === 'POST') {
-        const body = request.postDataJSON() as Pick<MockList, 'name' | 'emoji' | 'wipLimit'>
+        const body = request.postDataJSON() as Pick<MockList, 'name' | 'emoji'>
         const created = {
           id: `l${lists.length + 1}`,
           ...body,
+          wip: null,
           position: (active().at(-1)?.position ?? 0) + 1024,
           archivedAt: null,
           cards: [],
@@ -137,13 +138,15 @@ test('editor adds, renames, moves and archives lists', async ({ page }) => {
   await page.getByRole('button', { name: 'To do list menu' }).click()
   await page.getByRole('menuitem', { name: /Rename/ }).click()
   await page.getByLabel('List name').fill('Backlog')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Backlog' })).toBeVisible()
 
   // Keyboard path for reordering: open the menu, arrow to "Move right", press Enter.
   await page.getByRole('button', { name: 'Backlog list menu' }).focus()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('menuitem', { name: /Rename/ })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem', { name: /WIP limit/ })).toBeFocused()
   // "Move left" is disabled on the first column, so it is skipped.
   await page.keyboard.press('ArrowDown')
   await expect(page.getByRole('menuitem', { name: /Move right/ })).toBeFocused()

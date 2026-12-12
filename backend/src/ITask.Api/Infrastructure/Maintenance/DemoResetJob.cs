@@ -41,6 +41,7 @@ internal sealed class DemoResetJob(AppDbContext db, DemoSeeder seeder, IBlobStor
         await db.BoardStars.Where(s => demoUsers.Contains(s.UserId)).ExecuteDeleteAsync(ct);
         await db.BoardMembers.Where(m => demoUsers.Contains(m.UserId)).ExecuteDeleteAsync(ct);
         await db.BoardTemplates.Where(t => demoUsers.Contains(t.OwnerId)).ExecuteDeleteAsync(ct);
+        await db.SavedFilters.Where(f => demoUsers.Contains(f.UserId)).ExecuteDeleteAsync(ct);
 
         await seeder.SeedAsync(ct);
     }
