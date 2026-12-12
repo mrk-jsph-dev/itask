@@ -1,4 +1,5 @@
 using System.Text.Json;
+using ITask.Api.Common.Automations;
 using ITask.Api.Common.Ordering;
 using ITask.Api.Common.Persistence;
 using ITask.Api.Domain;
@@ -38,23 +39,35 @@ public sealed record TemplateContent(
     /// <summary>
     /// Adds the lists, labels and cards to a new <paramref name="board"/>, numbering cards from the board's
     /// next number. Cards naming an unknown list are skipped; unknown label names are ignored.
+    /// Returns the warn-mode WIP-limit doorways for lists with a <c>wipLimit</c>; the caller adds them.
     /// </summary>
-    public void ApplyTo(Board board, Guid userId)
+    public IReadOnlyList<AutomationRule> ApplyTo(Board board, Guid userId)
     {
         ArgumentNullException.ThrowIfNull(board);
 
-        var lists = Lists
+        var specs = Lists
             .Take(BoardList.MaxActivePerBoard)
             .DistinctBy(l => l.Name.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var lists = specs
             .Select((l, i) => new BoardList
             {
                 Name = l.Name.Trim(),
                 Emoji = l.Emoji,
-                WipLimit = l.WipLimit,
                 Position = PositionCalculator.Step * (i + 1),
             })
             .ToList();
         board.Lists.AddRange(lists);
+        var wipLimits = specs
+            .Select((spec, i) => (spec.WipLimit, List: lists[i]))
+            .Where(x => x.WipLimit is >= 1 and <= AutomationCatalog.MaxWipLimit)
+            .Select(x =>
+            {
+                var rule = WipLimits.Create(board.Id, x.List.Id, x.List.Name, x.WipLimit!.Value, DoorwayMode.Warn, userId, DateTimeOffset.UtcNow);
+                rule.Board = board;
+                return rule;
+            })
+            .ToList();
 
         var labels = (Labels ?? [])
             .Take(Label.MaxPerBoard)
@@ -95,6 +108,8 @@ public sealed record TemplateContent(
                 .Select((text, i) => new ChecklistItem { Text = text.Trim(), Position = PositionCalculator.Step * (i + 1) }));
             board.Cards.Add(card);
         }
+
+        return wipLimits;
     }
 
     /// <summary>The board's active lists, its labels and, when asked, its active cards as skeletons.</summary>
@@ -102,12 +117,15 @@ public sealed record TemplateContent(
     {
         ArgumentNullException.ThrowIfNull(db);
 
-        var lists = await db.Lists
+        var limits = await WipLimits.ForBoardAsync(db, boardId, ct);
+        var lists = (await db.Lists
             .AsNoTracking()
             .Where(l => l.BoardId == boardId && l.ArchivedAt == null)
             .OrderBy(l => l.Position)
-            .Select(l => new TemplateList(l.Name, l.Emoji, l.WipLimit))
-            .ToListAsync(ct);
+            .Select(l => new { l.Id, l.Name, l.Emoji })
+            .ToListAsync(ct))
+            .Select(l => new TemplateList(l.Name, l.Emoji, limits.TryGetValue(l.Id, out var limit) && limit.Enabled ? limit.Max : null))
+            .ToList();
         var labels = await db.Labels
             .AsNoTracking()
             .Where(l => l.BoardId == boardId)

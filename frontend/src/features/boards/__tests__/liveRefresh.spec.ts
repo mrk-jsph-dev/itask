@@ -48,7 +48,7 @@ const list = (id: string, cards: Card[]): BoardList => ({
   name: id,
   emoji: null,
   position: 1,
-  wipLimit: null,
+  wip: null,
   archivedAt: null,
   cards,
 })

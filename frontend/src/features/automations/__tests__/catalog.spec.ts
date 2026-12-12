@@ -4,6 +4,7 @@ import type { Automation } from '../api'
 import {
   describe as describeAutomation,
   isHourly,
+  isWip,
   presetsFor,
   unmetRequirements,
   type BoardRefs,
@@ -56,6 +57,26 @@ describe('automation sentences', () => {
         refs,
       ),
     ).toBe('Coming into Review needs an assignee and a finished checklist. Otherwise: blocked.')
+  })
+
+  it('describes a WIP limit by its list, cap and mode', () => {
+    const wip = {
+      ...base,
+      kind: 'Doorway' as const,
+      listId: 'doing',
+      direction: 'Enter' as const,
+      mode: 'Warn' as const,
+      trigger: { type: 'card.entered', listId: 'doing' },
+      conditions: [{ type: 'wip.room', max: 3 }],
+    }
+
+    expect(isWip(wip)).toBe(true)
+    expect(describeAutomation(wip, refs)).toBe(
+      'In progress holds at most 3 open cards. Otherwise: a warning.',
+    )
+    expect(describeAutomation({ ...wip, mode: 'Block' }, refs)).toBe(
+      'In progress holds at most 3 open cards. Otherwise: blocked.',
+    )
   })
 
   it('names hourly triggers', () => {

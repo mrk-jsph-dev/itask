@@ -7,8 +7,8 @@ namespace ITask.Api.Common.Automations;
 /// <summary>What starts an automation. Which fields apply depends on <see cref="Type"/> (see <see cref="AutomationCatalog"/>).</summary>
 public sealed record TriggerSpec(string Type, Guid? ListId = null, Guid? LabelId = null, int? Days = null, bool? Mentions = null);
 
-/// <summary>A filter for rules, or a requirement for doorways.</summary>
-public sealed record ConditionSpec(string Type, IReadOnlyList<Guid>? LabelIds = null, CardPriority? Priority = null, Guid? UserId = null);
+/// <summary>A filter for rules, or a requirement for doorways. <see cref="Max"/> is the open-card cap of <c>wip.room</c>.</summary>
+public sealed record ConditionSpec(string Type, IReadOnlyList<Guid>? LabelIds = null, CardPriority? Priority = null, Guid? UserId = null, int? Max = null);
 
 /// <summary>A change an automation makes to the card it runs on.</summary>
 public sealed record ActionSpec(
@@ -91,6 +91,12 @@ public static class AutomationCatalog
     public const string IfBlocked = "blocked.yes";
     public const string IfNotBlocked = "blocked.no";
 
+    /// <summary>Doorway-only: the list holds fewer than <see cref="ConditionSpec.Max"/> open cards.</summary>
+    public const string IfWipRoom = "wip.room";
+
+    /// <summary>Largest WIP limit a list can have.</summary>
+    public const int MaxWipLimit = 999;
+
     public const string DoMove = "move";
     public const string DoComplete = "complete";
     public const string DoReopen = "reopen";
@@ -129,7 +135,7 @@ public static class AutomationCatalog
 
     private static readonly HashSet<string> ConditionTypes = new HashSet<string>(StringComparer.Ordinal)
     {
-        IfLabelAny, IfLabelNone, IfPriorityAtLeast, IfAssigneeSet, IfAssigneeNone, IfAssigneeIs, IfDueSet, IfChecklistDone, IfBlocked, IfNotBlocked,
+        IfLabelAny, IfLabelNone, IfPriorityAtLeast, IfAssigneeSet, IfAssigneeNone, IfAssigneeIs, IfDueSet, IfChecklistDone, IfBlocked, IfNotBlocked, IfWipRoom,
     };
 
     /// <summary>Requirements a fix-mode doorway can't fill in by itself.</summary>
@@ -140,6 +146,13 @@ public static class AutomationCatalog
         DoMove, DoComplete, DoReopen, DoAddLabel, DoRemoveLabel, DoAssign, DoUnassign, DoPriority, DoDue,
         DoChecklist, DoComment, DoNotify, DoArchive, DoAiBreakdown, DoAiTriage, DoAiSummary,
     };
+
+    /// <summary>Whether <paramref name="conditions"/> describe a WIP limit (a doorway whose requirement is <c>wip.room</c>).</summary>
+    public static bool IsWip(IReadOnlyList<ConditionSpec> conditions) => conditions.Any(c => c.Type == IfWipRoom);
+
+    /// <summary>The open-card cap of a WIP-limit doorway, or null for any other automation.</summary>
+    public static int? WipMax(IReadOnlyList<ConditionSpec> conditions) =>
+        conditions.FirstOrDefault(c => c.Type == IfWipRoom)?.Max;
 
     public static bool IsHourly(string trigger) => HourlyTriggers.Contains(trigger);
 
@@ -190,6 +203,23 @@ public static class AutomationCatalog
             {
                 Add("conditions", "A doorway needs a requirement or an action.");
             }
+
+            if (IsWip(spec.Conditions))
+            {
+                if (spec.Conditions.Count > 1 || spec.Actions.Count > 0)
+                {
+                    Add("conditions", "A WIP limit can't be combined with other requirements or actions.");
+                }
+
+                if (direction is not DoorwayDirection.Enter || mode is not (DoorwayMode.Block or DoorwayMode.Warn))
+                {
+                    Add("mode", "A WIP limit applies to cards coming in and can only warn or block.");
+                }
+            }
+        }
+        else if (IsWip(spec.Conditions))
+        {
+            Add("conditions", "A WIP limit is a list doorway, not a rule condition.");
         }
         else
         {
@@ -223,6 +253,10 @@ public static class AutomationCatalog
             else if (condition.Type == IfAssigneeIs && !MemberOk(condition.UserId))
             {
                 Add("conditions", "Pick a member of this board.");
+            }
+            else if (condition.Type == IfWipRoom && condition.Max is not (>= 1 and <= MaxWipLimit))
+            {
+                Add("conditions", $"A WIP limit must be 1 to {MaxWipLimit} open cards.");
             }
         }
 

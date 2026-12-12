@@ -74,7 +74,9 @@ export function planFor(e: BoardEvent, plan: LivePlan) {
       break
     case 'automation':
       // The board reload also reloads its automations; an undo also changed a card.
+      // Lists carry their WIP limit, which is an automation too.
       plan.board = true
+      plan.lists = true
       if (e.cardId) {
         plan.cards.add(e.cardId)
         plan.view = true

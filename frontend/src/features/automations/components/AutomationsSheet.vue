@@ -11,22 +11,40 @@ import {
   type Automation,
   type AutomationInput,
   type AutomationSummary,
+  type WipInput,
 } from '../api'
-import { blankRule, clone, describe, presetsFor, usesAi, type BoardRefs } from '../catalog'
+import {
+  blankRule,
+  clone,
+  describe,
+  isWip,
+  presetsFor,
+  usesAi,
+  wipMax,
+  type BoardRefs,
+} from '../catalog'
 import { useAutomationsStore } from '../store'
 import RuleEditor from './RuleEditor.vue'
+import WipLimitForm from './WipLimitForm.vue'
 
 const props = defineProps<{
   boardId: string
   refs: BoardRefs
   /** Owners add, change and remove automations; others only read them. */
   canManage: boolean
+  /** Editors and owners set list WIP limits. */
+  canEditWip?: boolean
   /** ✨ Describe it, Review my board and AI actions (AI is on and not a demo account). */
   aiEnabled?: boolean
   /** A draft to open in the editor at once (from "Show me once"). */
   draft?: AutomationInput | null
 }>()
-const emit = defineEmits<{ close: []; record: [] }>()
+const emit = defineEmits<{
+  close: []
+  record: []
+  /** A WIP limit changed, so the board's lists (column counts) need a reload. */
+  wipChanged: []
+}>()
 
 const ai = useAiStore()
 const summary = ref<AutomationSummary | null>(null)
@@ -38,6 +56,10 @@ const store = useAutomationsStore()
 const editing = ref<{ id: string | 'new'; input: AutomationInput } | null>(null)
 const saving = ref(false)
 const error = ref<string | null>(null)
+/** The WIP limit being set: its list (null = pick one) and current values. */
+const wipEditing = ref<{ listId: string | null; initial: WipInput | null } | null>(null)
+/** Lists that don't have a WIP limit yet, for "New WIP limit". */
+const listsWithoutWip = computed(() => props.refs.lists.filter((l) => !store.wipFor(l.id)))
 /** Hidden while their delete waits out the Undo window. */
 const hidden = ref(new Set<string>())
 
@@ -139,9 +161,44 @@ async function addPreset(input: AutomationInput) {
   }
 }
 
+function startWip(a?: Automation) {
+  error.value = null
+  wipEditing.value = a
+    ? {
+        listId: a.listId,
+        initial: { max: wipMax(a) ?? 1, mode: a.mode === 'Block' ? 'Block' : 'Warn' },
+      }
+    : { listId: null, initial: null }
+}
+
+async function saveWip(listId: string, input: WipInput) {
+  saving.value = true
+  error.value = null
+  try {
+    await store.setWipLimit(listId, input)
+    wipEditing.value = null
+    emit('wipChanged')
+  } catch (e) {
+    error.value = message(e)
+  } finally {
+    saving.value = false
+  }
+}
+
+async function removeWip(listId: string) {
+  try {
+    await store.removeWipLimit(listId)
+    wipEditing.value = null
+    emit('wipChanged')
+  } catch (e) {
+    toast(message(e), 'error')
+  }
+}
+
 async function toggle(a: Automation) {
   try {
     await store.toggle(a.id, !a.enabled)
+    if (isWip(a)) emit('wipChanged')
   } catch (e) {
     toast(message(e), 'error')
   }
@@ -156,7 +213,10 @@ function remove(a: Automation) {
   })
   setTimeout(() => {
     if (undone) return
-    store.remove(a.id).catch((e: unknown) => {
+    const removed = isWip(a)
+      ? store.removeWipLimit(a.listId!).then(() => emit('wipChanged'))
+      : store.remove(a.id)
+    removed.catch((e: unknown) => {
       hidden.value = new Set([...hidden.value].filter((id) => id !== a.id))
       toast(message(e), 'error')
     })
@@ -201,22 +261,47 @@ const cost = (a: Automation) =>
       @cancel="editing = null"
     />
 
-    <div v-else-if="canManage" class="flex flex-wrap gap-2">
+    <template v-else-if="wipEditing">
+      <WipLimitForm
+        :key="wipEditing.listId ?? 'new'"
+        :lists="wipEditing.listId ? undefined : listsWithoutWip"
+        :list-id="wipEditing.listId"
+        :initial="wipEditing.initial"
+        :busy="saving"
+        @save="saveWip"
+        @remove="removeWip"
+        @cancel="wipEditing = null"
+      />
+      <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
+    </template>
+
+    <div v-else-if="canManage || canEditWip" class="flex flex-wrap gap-2">
+      <template v-if="canManage">
+        <button
+          type="button"
+          class="press h-9 rounded-full bg-accent px-4 text-sm font-semibold text-on-accent"
+          @click="startNew('Doorway')"
+        >
+          🚪 New doorway
+        </button>
+        <button
+          type="button"
+          class="ghost h-9 rounded-full border border-line px-4 text-sm font-semibold"
+          @click="startNew('Rule')"
+        >
+          ⚡ New rule
+        </button>
+      </template>
       <button
-        type="button"
-        class="press h-9 rounded-full bg-accent px-4 text-sm font-semibold text-on-accent"
-        @click="startNew('Doorway')"
-      >
-        🚪 New doorway
-      </button>
-      <button
+        v-if="canEditWip && listsWithoutWip.length"
         type="button"
         class="ghost h-9 rounded-full border border-line px-4 text-sm font-semibold"
-        @click="startNew('Rule')"
+        @click="startWip()"
       >
-        ⚡ New rule
+        🚦 New WIP limit
       </button>
       <button
+        v-if="canManage"
         type="button"
         class="ghost h-9 rounded-full border border-line px-4 text-sm font-semibold"
         @click="emit('record')"
@@ -315,9 +400,7 @@ const cost = (a: Automation) =>
               <span
                 class="rounded-full px-2 py-0.5 font-semibold"
                 :class="
-                  a.timing === 'hourly'
-                    ? 'bg-warn-soft text-warn'
-                    : 'bg-success-soft text-success'
+                  a.timing === 'hourly' ? 'bg-warn-soft text-warn' : 'bg-success-soft text-success'
                 "
                 >{{ cost(a) }}</span
               >
@@ -327,11 +410,12 @@ const cost = (a: Automation) =>
                 >✨ uses AI quota</span
               >
               <span class="text-muted" data-testid="automation-runs">{{ activity(a) }}</span>
-              <template v-if="canManage">
+              <template v-if="isWip(a) ? canEditWip : canManage">
                 <button
                   type="button"
                   class="ghost ml-auto rounded-full px-2 py-0.5 font-semibold"
-                  @click="startEdit(a)"
+                  :aria-label="`Edit ${a.name}`"
+                  @click="isWip(a) ? startWip(a) : startEdit(a)"
                 >
                   Edit
                 </button>

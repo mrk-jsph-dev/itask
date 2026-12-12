@@ -35,7 +35,7 @@ const lists = [
   name: name!,
   emoji: emoji!,
   position: (i + 1) * 1024,
-  wipLimit: null,
+  wip: null,
   archivedAt: null,
 }))
 
@@ -271,6 +271,104 @@ test('show me once turns recorded steps into a rule, replayed before it is added
   )
   await editor.getByRole('button', { name: 'Save' }).click()
   await expect(editor.getByText('When a card enters In progress, set priority High.')).toBeVisible()
+})
+
+test('a WIP limit set from the list menu refuses moves into a full list until the owner moves anyway', async ({
+  page,
+}) => {
+  await mockApi(page)
+  const calls = { wip: null as unknown, overridden: false }
+  const doing = { open: 1, max: 0, mode: 'Block' as 'Warn' | 'Block', set: false }
+  const wipRule = () =>
+    automation({
+      id: 'wip1',
+      kind: 'Doorway',
+      name: 'In progress WIP limit',
+      listId: 'l2',
+      direction: 'Enter',
+      mode: doing.mode,
+      trigger: { type: 'card.entered', listId: 'l2' },
+      conditions: [{ type: 'wip.room', max: doing.max }],
+    })
+  const busy = { ...baseCard, id: 'c2', number: 2, key: 'RM-2', title: 'Busy work', listId: 'l2' }
+
+  // Registered after mockApi, so these win for the paths they handle.
+  await page.route(
+    (url) => url.pathname.startsWith('/api/'),
+    async (route) => {
+      const request = route.request()
+      const { pathname } = new URL(request.url())
+      const method = request.method()
+      if (pathname === '/api/boards/b1/lists' && method === 'GET') {
+        return route.fulfill({
+          json: lists.map((l) => ({
+            ...l,
+            wip: l.id === 'l2' && doing.set ? { max: doing.max, mode: doing.mode } : null,
+            cards: l.id === 'l1' ? [baseCard] : l.id === 'l2' ? [busy] : [],
+          })),
+        })
+      }
+      if (pathname === '/api/boards/b1/automations' && method === 'GET') {
+        return route.fulfill({ json: doing.set ? [wipRule()] : [] })
+      }
+      if (pathname === '/api/boards/b1/lists/l2/wip-limit' && method === 'PUT') {
+        calls.wip = request.postDataJSON()
+        const body = calls.wip as { max: number; mode: 'Warn' | 'Block' }
+        Object.assign(doing, { max: body.max, mode: body.mode, set: true })
+        return route.fulfill({ json: wipRule() })
+      }
+      if (pathname === '/api/boards/b1/cards/c1/position') {
+        const body = request.postDataJSON() as { listId: string; overrideDoorway?: boolean }
+        if (body.listId === 'l2' && !body.overrideDoorway) {
+          return route.fulfill({
+            status: 409,
+            json: {
+              title: 'In progress is full (1/1 open cards).',
+              status: 409,
+              code: 'doorway',
+              rule: 'In progress WIP limit',
+              unmet: ['room under the WIP limit'],
+              wip: { open: 1, max: 1 },
+            },
+          })
+        }
+        calls.overridden = !!body.overrideDoorway
+        return route.fulfill({
+          json: { card: { ...baseCard, listId: 'l2', rowVersion: 'v2' }, renumbered: false },
+        })
+      }
+      return route.fallback()
+    },
+  )
+  await page.goto('/boards/b1')
+
+  const doingList = page.getByRole('region', { name: 'In progress list' })
+  await expect(doingList.getByTestId('wip-badge')).toHaveText('1')
+  await page.getByRole('button', { name: 'In progress list menu' }).click()
+  await page.getByRole('menuitem', { name: '🚦 WIP limit…' }).click()
+  const form = page.getByRole('form', { name: 'WIP limit' })
+  await form.getByLabel('Max open cards').fill('1')
+  await form.getByLabel(/Block/).check()
+  await form.getByRole('button', { name: 'Save' }).click()
+
+  await expect(form).toBeHidden()
+  expect(calls.wip).toEqual({ max: 1, mode: 'Block' })
+  await expect(doingList.getByTestId('wip-badge')).toHaveText('1/1')
+  await expect(doingList.getByTestId('wip-badge')).toHaveAttribute(
+    'aria-label',
+    '1 of 1 open cards',
+  )
+
+  await page.getByRole('button', { name: 'Pick fonts card menu' }).click()
+  await page.getByRole('menuitem', { name: /Move to list/ }).click()
+  await page.getByRole('menuitem', { name: /In progress/ }).click()
+
+  const refusal = page.getByRole('alertdialog')
+  await expect(refusal).toContainText('In progress is full (1/1 open cards).')
+  await expect(refusal).toContainText('Finish or move out a card first.')
+  await expect(refusal.getByRole('button', { name: 'Open card' })).toHaveCount(0)
+  await refusal.getByRole('button', { name: 'Move anyway' }).click()
+  await expect.poll(() => calls.overridden).toBe(true)
 })
 
 test('rule editor text actions take the rest of the row and wrap on phones', async ({ page }) => {

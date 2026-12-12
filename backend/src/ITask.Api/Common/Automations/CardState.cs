@@ -110,6 +110,7 @@ public sealed class CardState
             AutomationCatalog.IfChecklistDone => "a finished checklist",
             AutomationCatalog.IfBlocked => "an open blocker",
             AutomationCatalog.IfNotBlocked => "no open blockers",
+            AutomationCatalog.IfWipRoom => $"fewer than {condition.Max} open cards",
             _ => condition.Type,
         };
     }

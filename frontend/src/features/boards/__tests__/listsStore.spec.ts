@@ -11,7 +11,7 @@ const list = (name: string, position: number): BoardList => ({
   name,
   emoji: null,
   position,
-  wipLimit: null,
+  wip: null,
   archivedAt: null,
   cards: [],
 })
@@ -69,11 +69,11 @@ describe('lists store', () => {
       name: 'Ideas',
       emoji: '💡',
       position: 4,
-      wipLimit: null,
+      wip: null,
     })
     const store = await loaded()
 
-    await store.create({ name: 'Ideas', emoji: '💡', wipLimit: null })
+    await store.create({ name: 'Ideas', emoji: '💡' })
 
     expect(names(store)).toEqual(['Todo', 'Doing', 'Done', 'Ideas'])
   })

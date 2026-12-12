@@ -2,6 +2,20 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org). Tags are `vX.Y.Z`.
 
+## 1.5.0
+
+WIP limits that can say no.
+
+- **WIP limits as a list doorway:** Editors and Owners cap a list at N open cards from the list menu
+  (🚦 WIP limit…) or the Automations sheet. Warn lets cards in and turns the column count orange
+  when the list is over; Block refuses moves and new cards into a full list. Owners can still move a
+  card in anyway, which is recorded in activity. Completed and archived cards don't count.
+- **Column count:** a list with a limit shows open cards against it (`4/3`); other tabs see a new or
+  changed limit live.
+- **Existing limits:** WIP limits set before 1.5.0 (and those in templates and the demo boards)
+  become warn-mode limits. `wipLimit` is gone from the list endpoints; use
+  `PUT`/`DELETE /api/boards/{b}/lists/{l}/wip-limit`, and read `wip: { max, mode }` on each list.
+
 ## 1.4.0
 
 Seeing the work: board insights, "blocked by" links, dark mode and a timeline.

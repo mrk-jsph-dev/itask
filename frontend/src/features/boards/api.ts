@@ -164,16 +164,21 @@ export interface BoardList {
   name: string
   emoji: string | null
   position: number
-  wipLimit: number | null
+  /** The list's WIP limit when it is on: at most `max` open cards, warned about or blocked. */
+  wip: ListWip | null
   archivedAt: string | null
   /** Active cards in order; empty for archived lists. */
   cards: Card[]
 }
 
+export interface ListWip {
+  max: number
+  mode: 'Warn' | 'Block'
+}
+
 export interface ListInput {
   name: string
   emoji: string | null
-  wipLimit: number | null
 }
 
 /** Neighbours a moved list ends up between; ids of the lists left and right of it. */

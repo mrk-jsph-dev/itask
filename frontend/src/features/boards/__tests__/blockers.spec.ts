@@ -139,7 +139,15 @@ describe('blockers in the card sheet', () => {
     a = card('a', 1, 'Ship release')
     b = card('b', 2, 'Write tests')
     vi.spyOn(listsApi, 'all').mockResolvedValue([
-      { id: 'l1', name: 'To do', emoji: null, position: 1, wipLimit: null, archivedAt: null, cards: [a, b] },
+      {
+        id: 'l1',
+        name: 'To do',
+        emoji: null,
+        position: 1,
+        wip: null,
+        archivedAt: null,
+        cards: [a, b],
+      },
     ])
     await useListsStore().load('b1')
     vi.spyOn(cardsApi, 'get').mockResolvedValue({
@@ -183,9 +191,15 @@ describe('blockers in the card sheet', () => {
 
   it('toasts the server message for a loop', async () => {
     vi.spyOn(cardsApi, 'addBlocker').mockRejectedValue(
-      new ApiError(409, 'That would make a loop: the other card already waits on this one.', undefined, undefined, {
-        code: 'dependency_cycle',
-      }),
+      new ApiError(
+        409,
+        'That would make a loop: the other card already waits on this one.',
+        undefined,
+        undefined,
+        {
+          code: 'dependency_cycle',
+        },
+      ),
     )
     const wrapper = mount(CardBlockers, { props: { cardId: 'a', editable: true } })
 
