@@ -272,3 +272,33 @@ test('show me once turns recorded steps into a rule, replayed before it is added
   await editor.getByRole('button', { name: 'Save' }).click()
   await expect(editor.getByText('When a card enters In progress, set priority High.')).toBeVisible()
 })
+
+test('rule editor text actions take the rest of the row and wrap on phones', async ({ page }) => {
+  await mockApi(page)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/boards/b1')
+
+  await page.getByRole('button', { name: 'Automations' }).click()
+  const sheet = page.getByRole('dialog', { name: '⚡ Automations' })
+  await sheet.getByRole('button', { name: '⚡ New rule' }).click()
+  await sheet.getByLabel('Action 1', { exact: true }).selectOption('comment')
+
+  const comment = sheet.getByLabel('Action 1 comment')
+  await expect(comment).toBeVisible()
+  expect((await comment.boundingBox())!.width).toBeGreaterThanOrEqual(200)
+
+  await sheet.getByLabel('Action 1', { exact: true }).selectOption('checklist.add')
+  expect(
+    (await sheet.getByLabel('Action 1 checklist items').boundingBox())!.width,
+  ).toBeGreaterThanOrEqual(200)
+
+  await sheet.getByLabel('Action 1', { exact: true }).selectOption('notify')
+  expect((await sheet.getByLabel('Action 1 note').boundingBox())!.width).toBeGreaterThanOrEqual(200)
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await sheet.getByLabel('Action 1', { exact: true }).selectOption('comment')
+  const type = (await sheet.getByLabel('Action 1', { exact: true }).boundingBox())!
+  const box = (await comment.boundingBox())!
+  expect(box.y).toBeGreaterThan(type.y + type.height - 1)
+  expect(box.width).toBeGreaterThanOrEqual(200)
+})
