@@ -12,7 +12,7 @@ import AutomationsSheet from '@/features/automations/components/AutomationsSheet
 import DoorwayMarker from '@/features/automations/components/DoorwayMarker.vue'
 import DoorwayRefusal from '@/features/automations/components/DoorwayRefusal.vue'
 import RecordingBar from '@/features/automations/components/RecordingBar.vue'
-import type { AutomationInput } from '@/features/automations/api'
+import type { AutomationInput, WipInput } from '@/features/automations/api'
 import { unmetRequirements, warnOnlyInFix, type BoardRefs } from '@/features/automations/catalog'
 import { useAutomationNotices } from '@/features/automations/notices'
 import { useAutomationsStore } from '@/features/automations/store'
@@ -429,6 +429,18 @@ async function rename(listId: string, input: ListInput, done: (ok: boolean) => v
   }
 }
 
+async function setWip(listId: string, input: WipInput | null, done: (ok: boolean) => void) {
+  try {
+    if (input) await automations.setWipLimit(listId, input)
+    else await automations.removeWipLimit(listId)
+    await lists.refresh()
+    done(true)
+  } catch (e) {
+    toast(errorText(e, "Couldn't save the WIP limit."), 'error')
+    done(false)
+  }
+}
+
 function onArchivedToggle(event: Event) {
   if ((event.target as HTMLDetailsElement).open && !lists.archived) {
     lists
@@ -759,6 +771,7 @@ function onArchivedToggle(event: Event) {
               :all-lists="listTargets"
               :settled-card-id="settledCardId"
               @rename="(input, done) => rename(list.id, input, done)"
+              @set-wip="(input, done) => setWip(list.id, input, done)"
               @move="(delta) => moveBy(i, delta)"
               @archive="lists.archive(list.id)"
               @create-card="(title, done) => createCard(list.id, title, done)"
@@ -818,10 +831,12 @@ function onArchivedToggle(event: Event) {
       :board-id="boardId"
       :refs="automationRefs"
       :can-manage="store.isOwner && !store.current.archivedAt && online"
+      :can-edit-wip="editable"
       :ai-enabled="aiEnabledHere"
       :draft="automationsDraft"
       @close="closeAutomations"
       @record="startRecording"
+      @wip-changed="lists.refresh()"
     />
     <RecordingBar
       v-if="automations.recording"

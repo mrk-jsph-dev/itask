@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentValidation;
 using ITask.Api.Common.Activity;
+using ITask.Api.Common.Automations;
 using ITask.Api.Common.Auth;
 using ITask.Api.Common.Cards;
 using ITask.Api.Common.Endpoints;
@@ -104,7 +105,7 @@ public static class GetInsights
             var lists = await db.Lists.AsNoTracking()
                 .Where(l => l.BoardId == boardId && l.ArchivedAt == null)
                 .OrderBy(l => l.Position)
-                .Select(l => new { l.Id, l.Name, l.Emoji, l.WipLimit })
+                .Select(l => new { l.Id, l.Name, l.Emoji })
                 .ToListAsync(ct);
             var cards = await db.Cards.AsNoTracking()
                 .Where(c => c.BoardId == boardId)
@@ -189,8 +190,11 @@ public static class GetInsights
                     InsightMath.Round((now - c.ListEnteredAt).TotalDays)!.Value))
                 .ToList();
             var openByList = open.CountBy(c => c.ListId).ToDictionary();
+            var limits = await WipLimits.ForBoardAsync(db, boardId, ct);
             var wip = lists
-                .Select(l => new ListWip(l.Id, l.Name, l.Emoji, openByList.GetValueOrDefault(l.Id), l.WipLimit))
+                .Select(l => new ListWip(
+                    l.Id, l.Name, l.Emoji, openByList.GetValueOrDefault(l.Id),
+                    limits.TryGetValue(l.Id, out var limit) && limit.Enabled ? limit.Max : null))
                 .ToList();
 
             return TypedResults.Ok(new Response(

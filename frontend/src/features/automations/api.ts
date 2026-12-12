@@ -19,6 +19,14 @@ export interface ConditionSpec {
   labelIds?: string[] | null
   priority?: Priority | null
   userId?: string | null
+  /** Open-card cap of a `wip.room` requirement (WIP limits). */
+  max?: number | null
+}
+
+/** A list's WIP limit as the WIP endpoints take it. */
+export interface WipInput {
+  max: number
+  mode: 'Warn' | 'Block'
 }
 
 export interface ActionSpec {
@@ -123,6 +131,10 @@ export const automationsApi = {
   toggle: (boardId: string, id: string, enabled: boolean) =>
     api.put<Automation>(`${base(boardId)}/${id}/enabled`, { enabled }),
   remove: (boardId: string, id: string) => api.del(`${base(boardId)}/${id}`),
+  setWipLimit: (boardId: string, listId: string, input: WipInput) =>
+    api.put<Automation>(`/boards/${boardId}/lists/${listId}/wip-limit`, input),
+  removeWipLimit: (boardId: string, listId: string) =>
+    api.del(`/boards/${boardId}/lists/${listId}/wip-limit`),
   undo: (boardId: string, runId: string) =>
     api.post<unknown>(`/boards/${boardId}/automation-runs/${runId}/undo`),
   preview: (boardId: string, input: AutomationInput) =>

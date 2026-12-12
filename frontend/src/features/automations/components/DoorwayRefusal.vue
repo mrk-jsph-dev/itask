@@ -27,17 +27,25 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
       aria-labelledby="doorway-refusal-title"
       class="pop fixed bottom-6 left-1/2 z-50 flex w-[min(420px,calc(100%-32px))] -translate-x-1/2 flex-col gap-3 rounded-[20px] border border-line-soft bg-panel p-4 shadow-float"
     >
-      <p id="doorway-refusal-title" class="font-semibold">🚪 {{ refusal.message }}</p>
+      <p id="doorway-refusal-title" class="font-semibold">
+        {{ refusal.wip ? '🚦' : '🚪' }} {{ refusal.message }}
+      </p>
+      <p v-if="refusal.wip" class="text-sm text-ink-soft">
+        Finish or move out a card first. Completed cards don't count.
+      </p>
       <ul
-        v-if="refusal.unmet.length"
+        v-else-if="refusal.unmet.length"
         class="flex flex-col gap-1 text-sm text-ink-soft"
         aria-label="Missing"
       >
         <li v-for="u in refusal.unmet" :key="u">• Add {{ u }}</li>
       </ul>
-      <p v-if="refusal.rule" class="text-xs text-muted">Set by the doorway “{{ refusal.rule }}”.</p>
+      <p v-if="refusal.rule" class="text-xs text-muted">
+        Set by {{ refusal.wip ? 'the WIP limit' : 'the doorway' }} “{{ refusal.rule }}”.
+      </p>
       <div class="flex flex-wrap gap-2">
         <button
+          v-if="!refusal.wip"
           type="button"
           class="press h-9 rounded-full bg-accent px-4 text-sm font-semibold text-on-accent"
           @click="emit('openCard')"

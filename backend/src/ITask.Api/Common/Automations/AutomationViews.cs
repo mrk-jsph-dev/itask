@@ -103,6 +103,11 @@ public static class AutomationGuard
             return (null, new Dictionary<string, string[]> { ["kind"] = ["Only doorways have a list, direction and mode."] });
         }
 
+        if (AutomationCatalog.IsWip(spec.Conditions))
+        {
+            return (null, new Dictionary<string, string[]> { ["conditions"] = ["Set a WIP limit from the list's menu or the WIP limit form."] });
+        }
+
         if (!aiAllowed && spec.Actions.Any(a => AutomationCatalog.IsAi(a.Type)))
         {
             return (null, new Dictionary<string, string[]> { ["actions"] = ["✨ AI actions aren't available here (AI is off, or this is a demo account)."] });

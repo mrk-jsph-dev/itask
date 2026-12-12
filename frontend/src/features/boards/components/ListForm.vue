@@ -6,14 +6,13 @@ import { listEmojis } from '../options'
 
 const props = withDefaults(
   defineProps<{ initial?: ListInput; submitLabel: string; busy?: boolean }>(),
-  { initial: () => ({ name: '', emoji: '📝', wipLimit: null }), busy: false },
+  { initial: () => ({ name: '', emoji: '📝' }), busy: false },
 )
 const emit = defineEmits<{ submit: [input: ListInput]; cancel: [] }>()
 
 const id = useId()
 const name = ref(props.initial.name)
 const emoji = ref<string | null>(props.initial.emoji)
-const wipLimit = ref<number | ''>(props.initial.wipLimit ?? '')
 
 function submit() {
   const trimmed = name.value.trim()
@@ -21,7 +20,6 @@ function submit() {
   emit('submit', {
     name: trimmed,
     emoji: emoji.value,
-    wipLimit: wipLimit.value === '' ? null : Number(wipLimit.value),
   })
 }
 </script>
@@ -63,17 +61,6 @@ function submit() {
         </label>
       </div>
     </fieldset>
-    <label class="flex items-center justify-between gap-3 text-[13px] font-semibold">
-      WIP limit
-      <input
-        v-model="wipLimit"
-        type="number"
-        min="1"
-        max="999"
-        placeholder="None"
-        class="h-9 w-24 rounded-[var(--radius-control)] border border-line bg-panel px-3 text-[15px] font-normal"
-      />
-    </label>
     <div class="flex justify-end gap-2">
       <button
         type="button"

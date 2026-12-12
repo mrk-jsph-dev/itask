@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using ITask.Api.Common.Activity;
+using ITask.Api.Common.Automations;
 using ITask.Api.Common.Insights;
 using ITask.Api.Domain;
 using ITask.Api.Features.Insights.GetInsights;
@@ -77,7 +78,7 @@ public sealed class GetInsightsTests(ApiFactory factory) : IClassFixture<ApiFact
             }
 
             var list = await db.Lists.FirstAsync(l => l.Id == lists[1]);
-            list.WipLimit = 1;
+            db.AutomationRules.Add(WipLimits.Create(boardId, list.Id, list.Name, 1, DoorwayMode.Warn, userId, Ago(0)));
 
             ActivityEntry Entry(string card, string type, double daysAgo, string data) => new()
             {

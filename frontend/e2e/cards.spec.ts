@@ -55,7 +55,7 @@ const lists = [
   name: name!,
   emoji: emoji!,
   position: (i + 1) * 1024,
-  wipLimit: null,
+  wip: null,
   archivedAt: null,
 }))
 

@@ -11,14 +11,14 @@ using Microsoft.EntityFrameworkCore;
 namespace ITask.Api.Features.Lists.RenameList;
 
 /// <summary>
-/// Changes a list's name, emoji and WIP limit. Editor or above. Last write wins: moves
+/// Changes a list's name and emoji. Editor or above. Last write wins: moves
 /// renumber positions, so a row-version check here would reject unrelated edits.
 /// </summary>
 public static class RenameList
 {
-    public sealed record Request(string Name, string? Emoji = null, int? WipLimit = null);
+    public sealed record Request(string Name, string? Emoji = null);
 
-    public sealed record Response(Guid Id, string Name, string? Emoji, double Position, int? WipLimit);
+    public sealed record Response(Guid Id, string Name, string? Emoji, double Position);
 
     public sealed class Validator : AbstractValidator<Request>
     {
@@ -26,7 +26,6 @@ public static class RenameList
         {
             RuleFor(r => r.Name).NotEmpty().MaximumLength(BoardList.NameMaxLength);
             RuleFor(r => r.Emoji).MaximumLength(16);
-            RuleFor(r => r.WipLimit).InclusiveBetween(1, 999);
         }
     }
 
@@ -81,17 +80,16 @@ public static class RenameList
             {
                 activity.Record(ActivityTypes.ListRenamed, boardId, null, new { list = name, from = list.Name });
             }
-            else if (list.Emoji != emoji || list.WipLimit != request.WipLimit)
+            else if (list.Emoji != emoji)
             {
                 activity.Record(ActivityTypes.ListUpdated, boardId, null, new { list = name });
             }
 
             list.Name = name;
             list.Emoji = emoji;
-            list.WipLimit = request.WipLimit;
             await db.SaveChangesAsync(ct);
 
-            return TypedResults.Ok(new Response(list.Id, list.Name, list.Emoji, list.Position, list.WipLimit));
+            return TypedResults.Ok(new Response(list.Id, list.Name, list.Emoji, list.Position));
         }
     }
 }

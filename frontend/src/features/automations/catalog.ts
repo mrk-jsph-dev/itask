@@ -158,9 +158,21 @@ export function describeCondition(c: ConditionSpec, refs: BoardRefs): string {
       return 'no open blockers'
     case 'blocked.yes':
       return 'an open blocker'
+    case 'wip.room':
+      return `fewer than ${c.max ?? 0} open cards`
     default:
       return c.type
   }
+}
+
+/** Whether `a` is a list WIP limit (a doorway whose requirement is `wip.room`). */
+export function isWip(a: Pick<Automation, 'conditions'>): boolean {
+  return a.conditions.some((c) => c.type === 'wip.room')
+}
+
+/** Max of a WIP-limit doorway, or null. */
+export function wipMax(a: Pick<Automation, 'conditions'>): number | null {
+  return a.conditions.find((c) => c.type === 'wip.room')?.max ?? null
 }
 
 export function describeAction(a: ActionSpec, refs: BoardRefs): string {
@@ -205,6 +217,11 @@ export function describe(
   refs: BoardRefs,
 ): string {
   const actions = a.actions.map((x) => describeAction(x, refs)).join(', ')
+  if (a.kind === 'Doorway' && isWip(a)) {
+    const list = nameOf(refs.lists, a.listId, 'this list')
+    const otherwise = a.mode === 'Block' ? 'Otherwise: blocked.' : 'Otherwise: a warning.'
+    return `${list} holds at most ${wipMax(a) ?? 0} open cards. ${otherwise}`
+  }
   if (a.kind === 'Doorway') {
     const list = nameOf(refs.lists, a.listId, 'this list')
     const way = a.direction === 'Leave' ? `Leaving ${list}` : `Coming into ${list}`

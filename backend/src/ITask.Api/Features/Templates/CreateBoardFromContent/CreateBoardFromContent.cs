@@ -87,9 +87,10 @@ public static class CreateBoardFromContent
                 Color = (request.Color ?? Board.DefaultColor).ToUpperInvariant(),
             };
             board.Members.Add(new BoardMember { UserId = user.Id, Role = BoardRole.Owner });
-            request.Content.ApplyTo(board, user.Id);
+            var wipLimits = request.Content.ApplyTo(board, user.Id);
 
             db.Boards.Add(board);
+            db.AutomationRules.AddRange(wipLimits);
             activity.Record(ActivityTypes.BoardCreated, board.Id, null, new { name = board.Name });
             await db.SaveChangesAsync(ct);
 

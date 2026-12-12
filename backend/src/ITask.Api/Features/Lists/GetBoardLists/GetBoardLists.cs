@@ -1,7 +1,9 @@
 using ITask.Api.Common.Auth;
+using ITask.Api.Common.Automations;
 using ITask.Api.Common.Cards;
 using ITask.Api.Common.Endpoints;
 using ITask.Api.Common.Persistence;
+using ITask.Api.Domain;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,9 +20,12 @@ public static class GetBoardLists
         string Name,
         string? Emoji,
         double Position,
-        int? WipLimit,
+        Wip? Wip,
         DateTimeOffset? ArchivedAt,
         IReadOnlyList<CardSummary> Cards);
+
+    /// <summary>The list's enabled WIP limit: at most <paramref name="Max"/> open cards, warned about or blocked.</summary>
+    public sealed record Wip(int Max, DoorwayMode Mode);
 
     internal sealed class Endpoint : IEndpoint
     {
@@ -52,9 +57,12 @@ public static class GetBoardLists
                 ? []
                 : await CardSummaries.QueryAsync(db, boardId, c => c.ArchivedAt == null, ct);
             var byList = cards.ToLookup(c => c.ListId);
+            var limits = await WipLimits.ForBoardAsync(db, boardId, ct);
+            Wip? WipOf(Guid listId) =>
+                limits.TryGetValue(listId, out var limit) && limit.Enabled ? new Wip(limit.Max, limit.Mode) : null;
 
             return TypedResults.Ok(lists
-                .Select(l => new Item(l.Id, l.Name, l.Emoji, l.Position, l.WipLimit, l.ArchivedAt, [.. byList[l.Id]]))
+                .Select(l => new Item(l.Id, l.Name, l.Emoji, l.Position, WipOf(l.Id), l.ArchivedAt, [.. byList[l.Id]]))
                 .ToList());
         }
     }

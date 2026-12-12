@@ -5,8 +5,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ITask.Api.Common.Automations;
 
-/// <summary>A block-mode doorway that refused a card, with the requirements it didn't meet.</summary>
-public sealed record DoorwayBlock(AutomationRule Rule, string ListName, bool Leaving, IReadOnlyList<string> Unmet)
+/// <summary>Open cards in a list against its WIP limit.</summary>
+public sealed record WipCount(int Open, int Max);
+
+/// <summary>
+/// A block-mode doorway that refused a card, with the requirements it didn't meet.
+/// <paramref name="Wip"/> is set when the refusal comes from a full WIP limit.
+/// </summary>
+public sealed record DoorwayBlock(AutomationRule Rule, string ListName, bool Leaving, IReadOnlyList<string> Unmet, WipCount? Wip = null)
 {
     /// <summary>Saves the refusal as a blocked run (for the receipt) and returns the 409 to send.</summary>
     public async Task<ProblemHttpResult> RecordAsync(AppDbContext db, Guid cardId, Guid actorId, DateTimeOffset now, CancellationToken ct)
@@ -26,23 +32,45 @@ public sealed record DoorwayBlock(AutomationRule Rule, string ListName, bool Lea
     }
 
     /// <summary>409 ProblemDetails with <c>code: "doorway"</c> and the unmet requirements.</summary>
-    public ProblemHttpResult ToProblem() => TypedResults.Problem(
-        title: Leaving
-            ? $"Cards leaving {ListName} need {string.Join(", ", Unmet)} first."
-            : $"{ListName} needs {string.Join(", ", Unmet)} first.",
-        statusCode: StatusCodes.Status409Conflict,
-        extensions: new Dictionary<string, object?>
+    public ProblemHttpResult ToProblem()
+    {
+        var extensions = new Dictionary<string, object?>
         {
             ["code"] = "doorway",
             ["ruleId"] = Rule.Id,
             ["rule"] = Rule.Name,
             ["unmet"] = Unmet,
-        });
+        };
+        if (Wip is not null)
+        {
+            extensions["wip"] = new { open = Wip.Open, max = Wip.Max };
+        }
+
+        return TypedResults.Problem(
+            title: Wip is not null
+                ? $"{ListName} is full ({Wip.Open}/{Wip.Max} open cards)."
+                : Leaving
+                    ? $"Cards leaving {ListName} need {string.Join(", ", Unmet)} first."
+                    : $"{ListName} needs {string.Join(", ", Unmet)} first.",
+            statusCode: StatusCodes.Status409Conflict,
+            extensions: extensions);
+    }
 }
 
 /// <summary>Checks block-mode doorways before a card is put in or taken out of a list.</summary>
 public static class ListDoorways
 {
+    /// <summary>Requirement text shown when a WIP limit refuses a card.</summary>
+    public const string WipUnmet = "room under the WIP limit";
+
+    /// <summary>Open cards (not completed, not archived) in <paramref name="listId"/>, not counting <paramref name="exceptCardId"/>.</summary>
+    public static Task<int> CountOpenAsync(AppDbContext db, Guid listId, Guid exceptCardId, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        return db.Cards.CountAsync(
+            c => c.ListId == listId && c.Id != exceptCardId && c.CompletedAt == null && c.ArchivedAt == null, ct);
+    }
+
     /// <summary>
     /// The first block-mode doorway <paramref name="card"/> fails when it goes from
     /// <paramref name="fromListId"/> (null for a new card) to <paramref name="toListId"/>, or null.
@@ -75,6 +103,23 @@ public static class ListDoorways
             var spec = AutomationSpec.Of(rule);
             if (AutomationCatalog.Validate(rule.Kind, rule.ListId, rule.Direction, rule.Mode, spec, board).Count > 0)
             {
+                continue;
+            }
+
+            if (AutomationCatalog.WipMax(spec.Conditions) is { } max)
+            {
+                // A completed card doesn't add to the open count, so it always fits.
+                if (card.CompletedAt is not null)
+                {
+                    continue;
+                }
+
+                var open = await CountOpenAsync(db, toListId, card.Id, ct);
+                if (open >= max)
+                {
+                    return new DoorwayBlock(rule, board.Lists[toListId], false, [WipUnmet], new WipCount(open, max));
+                }
+
                 continue;
             }
 

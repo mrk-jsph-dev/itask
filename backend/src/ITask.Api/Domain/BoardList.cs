@@ -24,9 +24,6 @@ public class BoardList
     /// <summary>Sort key within the board; see <see cref="PositionCalculator"/>.</summary>
     public double Position { get; set; }
 
-    /// <summary>Soft cap on cards in the list; shown, not enforced.</summary>
-    public int? WipLimit { get; set; }
-
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 
     public DateTimeOffset? ArchivedAt { get; set; }

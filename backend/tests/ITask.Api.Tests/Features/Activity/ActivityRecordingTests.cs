@@ -73,7 +73,7 @@ public sealed class ActivityRecordingTests(ApiFactory factory) : IClassFixture<A
         ["list.updated"] = new(null, async c =>
         {
             var list = (await c.Owner.GetListsAsync(c.Card.BoardId))[1];
-            return await c.Owner.PutAsJsonAsync($"{c.Board}/lists/{list.Id}", new { name = list.Name, wipLimit = 3 });
+            return await c.Owner.PutAsJsonAsync($"{c.Board}/lists/{list.Id}", new { name = list.Name, emoji = "🧪" });
         }),
         ["list.moved"] = new(null, c => c.Owner.PutAsJsonAsync(
             $"{c.Board}/lists/{c.Lists[0]}/position", new { beforeId = c.Lists[1], afterId = c.Lists[2] })),

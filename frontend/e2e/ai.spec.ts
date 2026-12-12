@@ -84,7 +84,7 @@ async function mockApi(page: Page, aiEnabled: boolean) {
             name,
             emoji: null,
             position: (i + 1) * 1024,
-            wipLimit: null,
+            wip: null,
             archivedAt: null,
             cards: i === 2 ? cards : [],
           })),

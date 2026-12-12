@@ -71,7 +71,7 @@ async function opened() {
       name: 'To do',
       emoji: null,
       position: 1,
-      wipLimit: null,
+      wip: null,
       archivedAt: null,
       cards: [tile],
     },
