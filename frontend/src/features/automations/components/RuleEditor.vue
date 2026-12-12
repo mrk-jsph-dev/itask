@@ -399,7 +399,7 @@ const chip = 'text-sm font-semibold text-muted'
           :value="itemsText(a)"
           rows="3"
           maxlength="3000"
-          class="min-w-0 flex-1 rounded-[10px] border border-line bg-panel px-2.5 py-2 text-sm"
+          class="min-w-0 grow basis-60 rounded-[10px] border border-line bg-panel px-2.5 py-2 text-sm"
           placeholder="One item per line"
           :aria-label="`Action ${i + 1} checklist items`"
           @change="setItems(a, ($event.target as HTMLTextAreaElement).value)"
@@ -409,7 +409,7 @@ const chip = 'text-sm font-semibold text-muted'
           v-model="a.text"
           type="text"
           maxlength="1000"
-          :class="[field, 'flex-1']"
+          :class="[field, 'grow basis-60']"
           placeholder="Comment text"
           :aria-label="`Action ${i + 1} comment`"
         />
@@ -423,7 +423,7 @@ const chip = 'text-sm font-semibold text-muted'
             v-model="a.text"
             type="text"
             maxlength="200"
-            :class="[field, 'flex-1']"
+            :class="[field, 'grow basis-60']"
             placeholder="Note (optional)"
             :aria-label="`Action ${i + 1} note`"
           />
