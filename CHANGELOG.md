@@ -2,6 +2,19 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org). Tags are `vX.Y.Z`.
 
+## 1.6.0
+
+Everything on your plate, in one place.
+
+- **My work:** a new page (sidebar and Ctrl/Cmd+K) with every card assigned to you on every board
+  you're a member of, in five sections: Overdue, Due this week, Blocked, Assigned to me and Recently
+  completed (last 14 days). Each card shows its board and list, and sections page with "Show more".
+  Filter by due date, priority, labels (by name, across boards), text, blocked and hide completed.
+- **Saved filters:** save the current filter of any board view or of My work with a name (up to 20),
+  pin up to 5 to the sidebar, and rename or delete them. Saved filters also show in the command palette.
+- **API:** `GET /api/me/work` (sections, counts and keyset-paged sections) and
+  `GET/POST/PATCH/DELETE /api/me/filters`.
+
 ## 1.5.0
 
 WIP limits that can say no.

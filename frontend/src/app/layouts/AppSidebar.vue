@@ -7,6 +7,8 @@ import AppLogo from '@/shared/ui/AppLogo.vue'
 import UserAvatar from '@/shared/ui/UserAvatar.vue'
 import { useAuthStore } from '@/features/auth/store'
 import { useBoardsStore } from '@/features/boards/store'
+import { filterIcon, filterLink } from '@/features/filters/links'
+import { useSavedFiltersStore } from '@/features/filters/store'
 import { boardRouteNames, sidebarBoards } from './sidebar'
 
 /** `compact`: the icon rail; labels stay for screen readers and tooltips. */
@@ -18,6 +20,7 @@ const emit = defineEmits<{ search: []; navigate: [] }>()
 
 const auth = useAuthStore()
 const boards = useBoardsStore()
+const saved = useSavedFiltersStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -35,6 +38,7 @@ const members = computed(() =>
 
 const icons = {
   home: 'M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z',
+  work: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8zM12 11.5v1',
   search: 'M11 4a7 7 0 100 14 7 7 0 000-14zM20 20l-3.5-3.5',
   activity: 'M13 2L3 14h9l-1 8 10-12h-9z',
   admin: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
@@ -54,8 +58,14 @@ function newBoard() {
   emit('navigate')
 }
 
+function manageFilters() {
+  saved.managing = true
+  emit('navigate')
+}
+
 async function signOut() {
   emit('navigate')
+  saved.reset()
   try {
     await auth.signOut()
   } catch {
@@ -98,6 +108,27 @@ async function signOut() {
           <path :d="icons.home" />
         </svg>
         <span :class="label">Home</span>
+      </RouterLink>
+      <RouterLink
+        to="/my-work"
+        :class="pill"
+        :active-class="active"
+        :title="compact ? 'My work' : undefined"
+        @click="emit('navigate')"
+      >
+        <svg
+          class="h-[18px] w-[18px] shrink-0"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path :d="icons.work" />
+        </svg>
+        <span :class="label">My work</span>
       </RouterLink>
       <button
         type="button"
@@ -198,10 +229,7 @@ async function signOut() {
         <li v-for="board in shownBoards" :key="board.id" class="flex flex-col">
           <RouterLink
             :to="{ name: 'board', params: { boardId: board.id } }"
-            :class="[
-              pill,
-              board.id === activeBoardId ? '!bg-sunken !font-semibold !text-ink' : '',
-            ]"
+            :class="[pill, board.id === activeBoardId ? '!bg-sunken !font-semibold !text-ink' : '']"
             :aria-current="board.id === activeBoardId ? 'page' : undefined"
             :title="compact ? board.name : undefined"
             @click="emit('navigate')"
@@ -218,6 +246,53 @@ async function signOut() {
       </ul>
       <p v-if="boards.navBoards?.length === 0 && !compact" class="px-3.5 text-[13px] text-muted">
         No boards yet.
+      </p>
+    </section>
+
+    <section
+      v-if="saved.items?.length"
+      class="flex flex-col gap-1"
+      aria-labelledby="sidebar-saved"
+      data-testid="sidebar-saved"
+    >
+      <div
+        class="flex items-center pb-1.5"
+        :class="compact ? 'justify-center' : 'justify-between px-3.5'"
+      >
+        <h2
+          id="sidebar-saved"
+          class="text-[13px] font-medium text-muted"
+          :class="{ 'sr-only': compact }"
+        >
+          Saved
+        </h2>
+        <button
+          type="button"
+          class="ghost flex h-7 items-center justify-center rounded-full px-2 text-xs font-semibold text-muted"
+          aria-label="Manage saved filters"
+          title="Manage saved filters"
+          @click="manageFilters"
+        >
+          {{ compact ? '💾' : 'Manage' }}
+        </button>
+      </div>
+      <ul v-if="saved.pinned.length" class="flex flex-col gap-1">
+        <li v-for="f in saved.pinned" :key="f.id" class="flex flex-col">
+          <RouterLink
+            :to="filterLink(f)"
+            :class="pill"
+            :title="compact ? f.name : (f.boardName ?? 'My work')"
+            @click="emit('navigate')"
+          >
+            <span class="w-5 shrink-0 text-center text-base" aria-hidden="true">{{
+              filterIcon(f)
+            }}</span>
+            <span :class="label">{{ f.name }}</span>
+          </RouterLink>
+        </li>
+      </ul>
+      <p v-else-if="!compact" class="px-3.5 text-[13px] text-muted">
+        Pin a filter to keep it here.
       </p>
     </section>
 

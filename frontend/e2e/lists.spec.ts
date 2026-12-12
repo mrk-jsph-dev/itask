@@ -138,7 +138,7 @@ test('editor adds, renames, moves and archives lists', async ({ page }) => {
   await page.getByRole('button', { name: 'To do list menu' }).click()
   await page.getByRole('menuitem', { name: /Rename/ }).click()
   await page.getByLabel('List name').fill('Backlog')
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Backlog' })).toBeVisible()
 
   // Keyboard path for reordering: open the menu, arrow to "Move right", press Enter.

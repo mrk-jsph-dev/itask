@@ -16,6 +16,7 @@ import type { AutomationInput, WipInput } from '@/features/automations/api'
 import { unmetRequirements, warnOnlyInFix, type BoardRefs } from '@/features/automations/catalog'
 import { useAutomationNotices } from '@/features/automations/notices'
 import { useAutomationsStore } from '@/features/automations/store'
+import SaveFilterButton from '@/features/filters/components/SaveFilterButton.vue'
 import { useMenu } from '@/shared/ui/menu'
 import { OFFLINE_HINT, online } from '@/shared/pwa/network'
 import PanelHeader from '@/shared/ui/PanelHeader.vue'
@@ -42,6 +43,7 @@ import {
   compareBy,
   emptyFilter,
   matches,
+  toQuery,
   type BoardState,
   type CardRange,
 } from '../filters'
@@ -61,6 +63,11 @@ const detail = useCardDetailStore()
 const auth = useAuthStore()
 const automations = useAutomationsStore()
 const { state, view, set: setState } = useBoardState(toRef(props, 'boardId'))
+/** The view's query as a saved filter stores it, always naming the view; dates (month, timeline start) are left out. */
+const savedQuery = computed(() => ({
+  ...toQuery({ ...state.value, month: null, from: null }),
+  view: view.value,
+}))
 
 /** Column components by list id, so "+ New task" can open the first list's form. */
 const columns = new Map<string, InstanceType<typeof ListColumn>>()
@@ -648,7 +655,9 @@ function onArchivedToggle(event: Event) {
       :labels="cards.labels ?? []"
       :members="store.members"
       @change="changeState"
-    />
+    >
+      <SaveFilterButton :board-id="boardId" :query="savedQuery" />
+    </BoardToolbar>
 
     <div class="flex flex-col gap-5 px-5 pt-5 pb-7 md:px-7">
       <div

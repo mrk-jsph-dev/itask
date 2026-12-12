@@ -1,7 +1,11 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
+import type { RouteLocationRaw } from 'vue-router'
+
 import type { PaletteItem, PaletteSection } from '@/shared/ui/commandPalette'
+import type { SavedFilter } from '@/features/filters/api'
+import { filterIcon, filterLink } from '@/features/filters/links'
 
 import { minQueryLength, searchApi, type SearchResults } from './api'
 
@@ -11,6 +15,38 @@ export interface SearchItem extends PaletteItem {
     | { name: 'board'; params: { boardId: string } }
     | { name: 'card'; params: { boardId: string; cardId: string } }
     | { name: 'board-insights' | 'board-activity'; params: { boardId: string } }
+    | RouteLocationRaw
+}
+
+/** App-wide pages and the user's saved filters, matched by title when there is a query. */
+export function appSections(
+  query: string,
+  filters: readonly SavedFilter[],
+): PaletteSection<SearchItem>[] {
+  const text = query.trim().toLowerCase()
+  const hit = (title: string) => !text || title.toLowerCase().includes(text)
+  const goTo: SearchItem[] = [
+    {
+      id: 'cmd:my-work',
+      icon: '🎯',
+      title: 'My work',
+      subtitle: 'Cards assigned to you on every board',
+      to: { name: 'my-work' },
+    },
+  ].filter((c) => hit(c.title))
+  const saved: SearchItem[] = filters
+    .filter((f) => hit(f.name))
+    .map((f) => ({
+      id: `cmd:filter:${f.id}`,
+      icon: filterIcon(f),
+      title: f.name,
+      subtitle: f.boardName ? `Saved filter · ${f.boardName}` : 'Saved filter · My work',
+      to: filterLink(f),
+    }))
+  return [
+    ...(goTo.length ? [{ title: 'Go to', items: goTo }] : []),
+    ...(saved.length ? [{ title: 'Saved filters', items: saved }] : []),
+  ]
 }
 
 /** Board pages offered while a board is open: everything with an empty query, else the matching ones. */
@@ -106,6 +142,8 @@ export const useSearchStore = defineStore('search', () => {
   const failed = ref(false)
   const recent = ref<SearchItem[]>([])
   const boardId = ref<string | null>(null)
+  /** Saved filters offered in the palette (set by the palette from the saved filters store). */
+  const savedFilters = ref<SavedFilter[]>([])
   let userId: string | null = null
   let timer: ReturnType<typeof setTimeout> | undefined
   let request = 0
@@ -115,15 +153,24 @@ export const useSearchStore = defineStore('search', () => {
   const sections = computed<PaletteSection<SearchItem>[]>(() => {
     const commands = boardCommands(boardId.value, query.value)
     const board = commands.length ? [{ title: 'This board', items: commands }] : []
+    const app = appSections(query.value, savedFilters.value)
     if (!searching.value) {
-      return [...board, ...(recent.value.length ? [{ title: 'Recent', items: recent.value }] : [])]
+      return [
+        ...board,
+        ...app,
+        ...(recent.value.length ? [{ title: 'Recent', items: recent.value }] : []),
+      ]
     }
-    return [...board, ...(results.value ? toSections(results.value) : [])]
+    return [...board, ...app, ...(results.value ? toSections(results.value) : [])]
   })
 
   /** The board open behind the palette, for the "This board" section. */
   function setBoard(id: string | null) {
     boardId.value = id
+  }
+
+  function setSavedFilters(items: readonly SavedFilter[]) {
+    savedFilters.value = [...items]
   }
 
   /** Loads the recent list of the signed-in user. */
@@ -185,6 +232,7 @@ export const useSearchStore = defineStore('search', () => {
     sections,
     setUser,
     setBoard,
+    setSavedFilters,
     setQuery,
     reset,
     remember,

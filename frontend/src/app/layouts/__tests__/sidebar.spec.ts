@@ -6,6 +6,8 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { useAuthStore } from '@/features/auth/store'
 import type { BoardSummary, Member } from '@/features/boards/api'
 import { useBoardsStore } from '@/features/boards/store'
+import type { SavedFilter } from '@/features/filters/api'
+import { useSavedFiltersStore } from '@/features/filters/store'
 import AppSidebar from '../AppSidebar.vue'
 import { shellMode, sidebarBoards } from '../sidebar'
 
@@ -55,6 +57,7 @@ async function mountAt(path: string, props: { compact?: boolean } = {}) {
     routes: [
       { path: '/', name: 'home', component: Empty },
       { path: '/activity', name: 'activity', component: Empty },
+      { path: '/my-work', name: 'my-work', component: Empty },
       { path: '/profile', name: 'profile', component: Empty },
       { path: '/admin/users', name: 'admin-users', component: Empty },
       { path: '/boards/:boardId', name: 'board', component: Empty },
@@ -142,5 +145,36 @@ describe('AppSidebar', () => {
 
     expect(wrapper.emitted('search')).toHaveLength(1)
     expect(useBoardsStore().creating).toBe(true)
+  })
+
+  it('shows pinned saved filters under Saved and opens the manage sheet', async () => {
+    const saved = useSavedFiltersStore()
+    const filter = (
+      id: string,
+      name: string,
+      pinned: boolean,
+      boardId: string | null,
+    ): SavedFilter => ({
+      id,
+      name,
+      boardId,
+      boardName: boardId ? 'Roadmap' : null,
+      boardEmoji: boardId ? '🚀' : null,
+      query: 'due=overdue',
+      pinned,
+      pinnedAt: pinned ? '2026-12-01T00:00:00Z' : null,
+      createdAt: '2026-12-01T00:00:00Z',
+    })
+    saved.items = [filter('f1', 'Urgent bugs', true, 'b1'), filter('f2', 'Later', false, null)]
+
+    const wrapper = await mountAt('/')
+    const section = wrapper.get('[data-testid=sidebar-saved]')
+
+    expect(section.text()).toContain('Urgent bugs')
+    expect(section.text()).not.toContain('Later')
+    expect(section.get('a').attributes('href')).toBe('/boards/b1?due=overdue')
+    expect(wrapper.find('a[href="/my-work"]').text()).toContain('My work')
+    await section.get('button[aria-label="Manage saved filters"]').trigger('click')
+    expect(saved.managing).toBe(true)
   })
 })

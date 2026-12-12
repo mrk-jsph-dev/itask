@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import CommandPalette from '@/shared/ui/CommandPalette.vue'
 
+import { useSavedFiltersStore } from '@/features/filters/store'
 import { useSearchStore, type SearchItem } from '../store'
 
 const props = defineProps<{ userId: string }>()
@@ -14,6 +15,12 @@ const router = useRouter()
 const route = useRoute()
 search.setUser(props.userId)
 search.setBoard(typeof route.params.boardId === 'string' ? route.params.boardId : null)
+const saved = useSavedFiltersStore()
+search.setSavedFilters(saved.items ?? [])
+void saved
+  .load()
+  .then(() => search.setSavedFilters(saved.items ?? []))
+  .catch(() => undefined)
 
 const query = computed({ get: () => search.query, set: (value: string) => search.setQuery(value) })
 

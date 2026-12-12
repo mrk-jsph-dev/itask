@@ -16,6 +16,8 @@ import AppLogo from '@/shared/ui/AppLogo.vue'
 import { panelHeaderExtra } from '@/shared/ui/panelHeader'
 import { useAuthStore } from '@/features/auth/store'
 import NewBoardDialog from '@/features/boards/components/NewBoardDialog.vue'
+import SavedFiltersSheet from '@/features/filters/components/SavedFiltersSheet.vue'
+import { useSavedFiltersStore } from '@/features/filters/store'
 import { useBoardsStore } from '@/features/boards/store'
 import NotificationBell from '@/features/notifications/components/NotificationBell.vue'
 import { useNotificationsStore } from '@/features/notifications/store'
@@ -25,6 +27,7 @@ import { useShellMode } from './sidebar'
 
 const auth = useAuthStore()
 const boards = useBoardsStore()
+const savedFilters = useSavedFiltersStore()
 const notifications = useNotificationsStore()
 const route = useRoute()
 const mode = useShellMode()
@@ -74,6 +77,7 @@ watch(
 onMounted(() => {
   document.addEventListener('keydown', onKeydown)
   if (boards.navBoards === null) boards.loadNav().catch(() => (boards.navBoards = []))
+  savedFilters.load(true).catch(() => undefined)
   notifications.startPolling()
 })
 onBeforeUnmount(() => {
@@ -127,7 +131,11 @@ onBeforeUnmount(() => {
 
     <Teleport to="body">
       <template v-if="drawerOpen">
-        <div class="fade-in fixed inset-0 z-40 bg-scrim/30" aria-hidden="true" @click="closeDrawer" />
+        <div
+          class="fade-in fixed inset-0 z-40 bg-scrim/30"
+          aria-hidden="true"
+          @click="closeDrawer"
+        />
         <div
           id="app-drawer"
           ref="drawer"
@@ -150,13 +158,12 @@ onBeforeUnmount(() => {
       :user-id="auth.user.id"
       @close="searchOpen = false"
     />
-    <main
-      class="flex min-w-0 flex-1 flex-col rounded-[var(--radius-panel)] bg-panel shadow-card"
-    >
+    <main class="flex min-w-0 flex-1 flex-col rounded-[var(--radius-panel)] bg-panel shadow-card">
       <OfflineBanner />
       <RouterView />
     </main>
     <NewBoardDialog v-if="boards.creating" @close="boards.creating = false" />
+    <SavedFiltersSheet v-if="savedFilters.managing" @close="savedFilters.managing = false" />
   </div>
 </template>
 
