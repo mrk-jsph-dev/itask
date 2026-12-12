@@ -2,6 +2,13 @@
 
 All notable changes follow [Semantic Versioning](https://semver.org). Tags are `vX.Y.Z`.
 
+## 1.6.1
+
+- **Fix:** the API failed to start after 1.6.0 because the WIP-limit migration used the reserved
+  word `Trigger` as an unbracketed column name on SQL Server. Every page that needs the API (such
+  as My work) showed a load error. The migration now brackets its identifiers, and a test parses
+  every raw migration SQL block with the T-SQL parser so this can't ship again.
+
 ## 1.6.0
 
 Everything on your plate, in one place.
