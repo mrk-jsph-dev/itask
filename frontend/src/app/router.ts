@@ -62,6 +62,11 @@ export const router = createRouter({
           component: () => import('@/features/boards/views/HomeView.vue'),
         },
         {
+          path: 'my-work',
+          name: 'my-work',
+          component: () => import('@/features/mywork/views/MyWorkView.vue'),
+        },
+        {
           path: 'boards/:boardId',
           name: 'board',
           component: () => import('@/features/boards/views/BoardView.vue'),

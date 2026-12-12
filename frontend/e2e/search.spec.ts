@@ -81,7 +81,10 @@ test('a card key comes first and picks show up as recent', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Search' }).click()
   const palette = page.getByRole('dialog', { name: 'Search boards, cards and comments' })
-  await expect(palette.getByText('Type at least 2 letters')).toBeVisible()
+  // An empty palette offers the app pages (Go to › My work) before anything is typed.
+  await expect(
+    palette.getByRole('group', { name: 'Go to' }).getByRole('option', { name: /My work/ }),
+  ).toBeVisible()
   await page.keyboard.type('rm-1')
   await expect(palette.getByRole('group', { name: 'Key match' })).toBeVisible()
   await page.keyboard.press('Enter')

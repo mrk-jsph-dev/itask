@@ -289,6 +289,8 @@ const menuClass =
           </button>
         </div>
       </div>
+      <!-- Extra tools from the view, e.g. "Save filter". -->
+      <slot />
     </div>
   </div>
 </template>

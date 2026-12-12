@@ -52,6 +52,8 @@ public static class RemoveMember
                 await db.BoardStars.Where(s => s.BoardId == boardId && s.UserId == userId).ToListAsync(ct));
             db.CardAssignees.RemoveRange(
                 await db.CardAssignees.Where(a => a.UserId == userId && a.Card!.BoardId == boardId).ToListAsync(ct));
+            db.SavedFilters.RemoveRange(
+                await db.SavedFilters.Where(f => f.UserId == userId && f.BoardId == boardId).ToListAsync(ct));
             var name = await db.Users.Where(u => u.Id == userId).Select(u => u.DisplayName).FirstAsync(ct);
             activity.Record(
                 userId == user.Id ? ActivityTypes.MemberLeft : ActivityTypes.MemberRemoved,
